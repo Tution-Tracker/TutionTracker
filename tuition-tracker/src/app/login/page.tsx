@@ -23,7 +23,7 @@ export default function LoginPage(): JSX.Element {
       await login(email, password);
       router.replace('/dashboard');
     } catch (err: unknown) {
-      setError('Invalid username or password.');
+      return  setError('Invalid username or password.');
     } finally {
       setBusy(false);
     }
