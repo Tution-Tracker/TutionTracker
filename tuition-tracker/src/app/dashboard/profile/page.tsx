@@ -14,10 +14,11 @@ import { subscribeAdminProfile, saveAdminProfile, EMPTY_PROFILE, LIMITS } from '
 import ConfirmDialog from '@/components/ConfirmDialog';
 import Field from '@/components/profile/Field';
 import ActivityLogTab from '@/components/profile/ActivityLogTab';
+import DataExportTab from '@/components/profile/DataExportTab';
 import { logActivity } from '@/lib/activityLog';
 import type { AdminProfile, AdminProfileTextField, Place } from '@/types';
 
-type TabId = 'details' | 'places' | 'activity' | 'security';
+type TabId = 'details' | 'places' | 'activity' | 'data' | 'security';
 type ToastFn = ReturnType<typeof useToast>['toast'];
 type DetailErrors = Partial<Record<AdminProfileTextField, string>>;
 type StatusMsg = { type: '' | 'ok' | 'err'; text: string };
@@ -26,6 +27,7 @@ const TABS: { id: TabId; label: string }[] = [
   { id: 'details', label: 'Details' },
   { id: 'places', label: 'Class places' },
   { id: 'activity', label: 'Activity log' },
+  { id: 'data', label: 'Data & export' },
   { id: 'security', label: 'Security' },
 ];
 
@@ -234,6 +236,7 @@ export default function AdminProfilePage() {
 
           {tab === 'places' && <PlacesTab uid={uid} places={saved.places} toast={toast} />}
           {tab === 'activity' && <ActivityLogTab />}
+          {tab === 'data' && <DataExportTab toast={toast} />}
           {tab === 'security' && <SecurityTab user={user} toast={toast} />}
         </>
       )}

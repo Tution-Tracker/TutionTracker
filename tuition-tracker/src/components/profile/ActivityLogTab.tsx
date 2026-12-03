@@ -183,9 +183,14 @@ export default function ActivityLogTab() {
 
         setLoaded(true);
       },
-      () => {
+      (subscriptionError) => {
+        console.error('Activity log subscription failed:', subscriptionError);
         setError(
-          'Could not load the activity log. Make sure the latest firestore.rules are published.'
+          subscriptionError.code === 'failed-precondition'
+            ? 'This activity log filter needs a Firestore composite index. Deploy firestore.indexes.json and try again.'
+            : subscriptionError.code === 'permission-denied'
+              ? 'Firestore denied access to the activity log. Check the published security rules.'
+              : 'Could not load the activity log. Check the browser console for details.'
         );
         setLoaded(true);
       }

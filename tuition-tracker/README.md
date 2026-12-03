@@ -20,6 +20,16 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
+## Firestore indexes
+
+The filtered Activity Log queries require a composite index on `auditLogs` (`kind` ascending, `at` descending). After selecting the correct Firebase project, deploy the index from the project root:
+
+```bash
+firebase deploy --only firestore:indexes --project YOUR_FIREBASE_PROJECT_ID
+```
+
+Firestore may take a few minutes to finish building the index. The unfiltered Activity Log query does not use this composite index.
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:
