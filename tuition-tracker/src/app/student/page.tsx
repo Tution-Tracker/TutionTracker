@@ -6,7 +6,7 @@ import { useStudentAuth } from '@/context/studentAuthentication';
 import { studentDb } from '@/lib/firebaseStudent';
 import { subscribeClasses } from '@/lib/classesApi';
 import { subscribeAllAttendance, studentAttRate, attRateFor, attColor } from '@/lib/attendanceApi';
-import { subscribeFeesForStudent, feeStatus, type FeeRecord } from '@/lib/feesApi';
+import { subscribeFeesForStudent, feeStatus } from '@/lib/feesApi';
 import { subscribeStudentNotifications } from '@/lib/studentNotificationsApi';
 import { fetchMyExams } from '@/lib/studentApi';
 import { EXAM_TYPES } from '@/lib/examsApi';
@@ -29,6 +29,7 @@ interface ClassDoc {
 }
 
 type AttendanceMap = Record<string, Record<string, string>>;
+type StudentFees = Parameters<Parameters<typeof subscribeFeesForStudent>[1]>[0];
 
 const initials = (n?: string | null) =>
   (n || '')
@@ -58,7 +59,7 @@ export default function StudentPage() {
 
   const [classes, setClasses] = useState<ClassDoc[]>([]);
   const [attendanceMap, setAttendanceMap] = useState<AttendanceMap>({});
-  const [fees, setFees] = useState<FeeRecord[]>([]);
+  const [fees, setFees] = useState<StudentFees>([]);
   const [notifications, setNotifications] = useState<StudentNotification[]>([]);
   const [exams, setExams] = useState<StudentExam[]>([]);
   const [examsState, setExamsState] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -132,9 +133,15 @@ export default function StudentPage() {
   const scopedExams = useMemo(() => exams.filter((e) => inScope(e.classId)), [exams, inScope]);
 
   const attRate = useMemo(() => {
-    if (!student) return null;
-    return classFilter === ALL
-      ? studentAttRate(attendanceMap, studentId, student.classIds)
+    if (!student || !studentId) return null;
+    return classFilter == null || classFilter === ALL
+      ? studentAttRate(
+          attendanceMap,
+          studentId,
+          Array.isArray(student.classIds)
+            ? student.classIds.filter((id): id is string => typeof id === 'string')
+            : []
+        )
       : attRateFor(attendanceMap, studentId, classFilter);
   }, [attendanceMap, student, studentId, classFilter]);
 
@@ -188,9 +195,9 @@ export default function StudentPage() {
           {/* Logo / title */}
           <div className="flex items-center gap-2 font-bold text-foreground text-[15px] min-w-0">
             <span className="text-accent2 text-xl">        
-              <img src="/icons/student.png" alt="logo" className="h-5 w-5 object-contain"/>
+              <img src="/icons/student.png" alt="logo" className="object-contain" style={{width: '1.5.rem', height: '1.5rem'}}/>
             </span>
-            <span className="truncate">Student Portal</span>
+            <span className="truncate" style={{ fontSize: '20px' }}>Student Portal</span>
           </div>
 
           {/* Header actions */}

@@ -1,3 +1,4 @@
+import { logActivity } from '@/lib/activityLog';
 import { db } from '@/lib/firebase';
 import { doc, onSnapshot, setDoc, serverTimestamp, type Unsubscribe } from 'firebase/firestore';
 import type { AdminProfile } from '@/types';
@@ -46,10 +47,15 @@ export function subscribeAdminProfile(
   );
 }
 
-/** Merge-saves the given fields. Only pass fields that should change. */
+/**
+ * Merge-saves the given fields. Only pass fields that should change.
+ * `logSummary` (optional) writes a matching activity-log entry.
+ */
 export async function saveAdminProfile(
   uid: string,
-  data: Partial<Omit<AdminProfile, 'updatedAt'>>
+  data: Partial<Omit<AdminProfile, 'updatedAt'>>,
+  logSummary?: string
 ): Promise<void> {
   await setDoc(doc(db, 'adminProfiles', uid), { ...data, updatedAt: serverTimestamp() }, { merge: true });
+  if (logSummary) logActivity('profile.update', { entityType: 'profile', entityId: uid, summary: logSummary });
 }

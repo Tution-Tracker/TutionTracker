@@ -11,7 +11,7 @@ const ICONS: Record<string, string> = {
   attendance: '✅',
   fee: '💳',
   class: '📅',
-  general: '🔔',
+  general: 'ti ti-bell',
 };
 
 const COLORS: Record<string, string> = {
@@ -90,7 +90,7 @@ export default function StudentNotificationsPanel({
         {/* Header */}
         <div className="px-4 pt-4 pb-3.5 border-b border-border flex items-center justify-between">
           <div className="text-[15px] font-bold text-foreground flex items-center gap-2">
-            🔔 Notifications
+            <i className="ti ti-bell text-lg text-accent2"> </i> Notifications 
 
             {unread > 0 && (
               <span className="bg-red text-white text-[13px] font-bold px-1.5 py-0.5 rounded-full">
@@ -134,7 +134,7 @@ export default function StudentNotificationsPanel({
         <div className="flex-1 overflow-y-auto p-2">
           {list.length === 0 ? (
             <div className="text-center text-muted py-10">
-              <div className="text-3xl mb-2">🔕</div>
+              <div className="text-3xl mb-2"><i className="ti ti-bell-off size40"></i></div>
               <p className="text-sm">No notifications</p>
             </div>
           ) : (

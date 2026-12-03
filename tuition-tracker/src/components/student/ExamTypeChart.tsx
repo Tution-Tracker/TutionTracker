@@ -4,14 +4,6 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { MONTHS, parseLocalDate } from '@/lib/dateUtils';
 import type { ExamTypeInfo, StudentExam } from '@/types';
 
-// One chart per exam type (MCQ / Essay / Structured).
-//  - Vertical axis = raw marks (not %). Its labels are 0 and every "out of"
-//    value that exists (e.g. 40 and 50), so exams marked out of different
-//    totals each get their own line against the same scale.
-//  - NOTHING is drawn along the horizontal axis (no dates, no labels). Exams
-//    are simply spaced out in date order.
-//  - Every exam is a dot. Tap/click a dot to see how many marks the student
-//    got out of the total, plus the exam name and date.
 
 const W = 360;
 const H = 190;

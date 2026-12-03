@@ -10,138 +10,54 @@ import {
   orderBy,
   where,
   writeBatch,
-  type DocumentData,
-  type QuerySnapshot,
+  type Firestore,
 } from 'firebase/firestore';
 import { addStudentNotification } from '@/lib/studentNotificationsApi';
 import { fmtMonth } from '@/lib/dateUtils';
+import type { FeeRecord } from '@/types';
 
 const feesCol = collection(db, 'fees');
 
-export interface FeeRecord extends DocumentData {
-  id: string;
-  studentId: string;
-  classId: string;
-  month: string;
-  amount: number;
-  paid: number;
-  paidDate: string | null;
-  method: string | null;
-  note: string;
-}
-
-export interface ClassRecord {
-  id: string;
-  fee: number;
-  archived?: boolean;
-}
-
-export interface StudentRecord {
-  id: string;
-  classIds?: string[];
-  billingStatus?: string;
-}
-
 /** Live subscription to all fee records. */
-export function subscribeFees(
-  callback: (fees: FeeRecord[]) => void
-): () => void {
+export function subscribeFees(callback: (fees: FeeRecord[]) => void) {
   const q = query(feesCol, orderBy('month', 'desc'));
-
-  return onSnapshot(q, (snap: QuerySnapshot<DocumentData>) => {
-    callback(
-      snap.docs.map(
-        (d) =>
-          ({
-            id: d.id,
-            ...d.data(),
-          }) as FeeRecord
-      )
-    );
+  return onSnapshot(q, (snap) => {
+    callback(snap.docs.map((d) => ({ id: d.id, ...d.data() }) as FeeRecord));
   });
 }
 
-/**
- * Live subscription scoped to one student's own fees.
- *
- * Pass `studentDb` from lib/firebaseStudent.js so the read happens under
- * the student's own Firebase Auth session.
- *
- * No orderBy combined with the where clause, so this never needs a
- * composite index — sorted client-side instead.
- */
-export function subscribeFeesForStudent(
-  studentId: string,
-  callback: (fees: FeeRecord[]) => void,
-  firestore = db
-): () => void {
-  const q = query(
-    collection(firestore, 'fees'),
-    where('studentId', '==', studentId)
-  );
-
-  return onSnapshot(q, (snap: QuerySnapshot<DocumentData>) => {
-    const rows = snap.docs.map(
-      (d) =>
-        ({
-          id: d.id,
-          ...d.data(),
-        }) as FeeRecord
-    );
-
+export function subscribeFeesForStudent(studentId: string, callback: (fees: FeeRecord[]) => void, firestore: Firestore = db) {
+  const q = query(collection(firestore, 'fees'), where('studentId', '==', studentId));
+  return onSnapshot(q, (snap) => {
+    const rows = snap.docs.map((d) => ({ id: d.id, ...d.data() }) as FeeRecord);
     rows.sort((a, b) => b.month.localeCompare(a.month));
-
     callback(rows);
   });
 }
 
-// Only two statuses are surfaced — paid or unpaid.
-export const feeStatus = (
-  f?: FeeRecord | null
-): 'paid' | 'unpaid' | undefined => {
-  if (!f) return undefined;
+export const feeStatus = (f: FeeRecord | null | undefined) => (!f ? null : f.paid >= f.amount ? 'paid' : 'unpaid');
 
-  return Number(f.paid) >= Number(f.amount) ? 'paid' : 'unpaid';
-};
+export const feeStatusColor = { paid: '#22c55e', unpaid: '#ef4444' };
 
-export const feeStatusColor: Record<'paid' | 'unpaid', string> = {
-  paid: '#22c55e',
-  unpaid: '#ef4444',
-};
-
-/**
- * Creates any missing fee records for `month` across all classes,
- * skipping archived classes and students marked billingStatus 'free'.
- */
 export async function ensureFeesForMonth(
   month: string,
-  classes: ClassRecord[],
-  students: StudentRecord[],
+  classes: { id: string; archived?: boolean; fee: number }[],
+  students: { id: string; classIds?: string[]; billingStatus?: string }[],
   existingFees: FeeRecord[]
-): Promise<number> {
+) {
   const batch = writeBatch(db);
   let count = 0;
-
   classes
     .filter((c) => !c.archived)
     .forEach((c) => {
       students
-        .filter(
-          (s) =>
-            s.classIds?.includes(c.id) &&
-            s.billingStatus !== 'free'
-        )
+        .filter((s) => s.classIds?.includes(c.id) && s.billingStatus !== 'free')
         .forEach((s) => {
           const exists = existingFees.some(
-            (f) =>
-              f.studentId === s.id &&
-              f.classId === c.id &&
-              f.month === month
+            (f) => f.studentId === s.id && f.classId === c.id && f.month === month
           );
-
           if (!exists) {
             const ref = doc(feesCol);
-
             batch.set(ref, {
               studentId: s.id,
               classId: c.id,
@@ -152,48 +68,30 @@ export async function ensureFeesForMonth(
               method: null,
               note: '',
             });
-
             count++;
           }
         });
     });
-
   if (count > 0) {
     await batch.commit();
-
     logActivity('fee.generate', {
       entityType: 'fee',
       summary: `Generated ${count} fee record(s) for ${month}`,
     });
   }
-
   return count;
 }
 
-/**
- * Finds this month's fee for a student + class among already-loaded fees,
- * or creates it.
- *
- * Returns the fee id, or null if the student is fee-exempt.
- */
 export async function ensureFeeId(
   existingFees: FeeRecord[],
-  student: StudentRecord,
+  student: { id: string; billingStatus?: string },
   classId: string,
   month: string,
   amount: number
-): Promise<string | null> {
+) {
   if (student.billingStatus === 'free') return null;
-
-  const found = existingFees.find(
-    (f) =>
-      f.studentId === student.id &&
-      f.classId === classId &&
-      f.month === month
-  );
-
+  const found = existingFees.find((f) => f.studentId === student.id && f.classId === classId && f.month === month);
   if (found) return found.id;
-
   const ref = await addDoc(feesCol, {
     studentId: student.id,
     classId,
@@ -204,54 +102,27 @@ export async function ensureFeeId(
     method: null,
     note: '',
   });
-
   return ref.id;
 }
 
-export type PaymentMethod = string | null;
-
-/**
- * Records a payment against a fee and notifies the student.
- */
-export async function recordPayment(
-  fee: FeeRecord,
-  amountToAdd: number,
-  date: string,
-  method: PaymentMethod,
-  note?: string
-): Promise<void> {
-  const newPaid = Math.min(
-    fee.paid + amountToAdd,
-    fee.amount
-  );
-
+export async function recordPayment(fee: FeeRecord, amountToAdd: number, date: string, method: string, note?: string) {
+  const studentId = fee.studentId;
+  if (!studentId) throw new Error('Cannot record payment for a fee without a student ID.');
+  const newPaid = Math.min(fee.paid + amountToAdd, fee.amount);
   await updateDoc(doc(db, 'fees', fee.id), {
     paid: newPaid,
     paidDate: date,
     method,
     note: note || '',
   });
-
   const balance = fee.amount - newPaid;
-
-  const studentName = await nameOf(
-    'students',
-    fee.studentId
-  );
-
+  const studentName = await nameOf('students', studentId);
   logActivity('fee.payment', {
-    entityType: 'fee',
-    entityId: fee.id,
-    entityName: studentName,
-    summary: `Recorded payment of LKR ${Number(
-      amountToAdd
-    ).toLocaleString('en-US')} from "${studentName}" for ${
-      fee.month
-    } (${method || 'no method'})`,
+    entityType: 'fee', entityId: fee.id, entityName: studentName,
+    summary: `Recorded payment of LKR ${Number(amountToAdd).toLocaleString('en-US')} from "${studentName}" for ${fee.month} (${method || 'no method'})`,
   });
-
   await addStudentNotification({
-    studentId: fee.studentId,
+    studentId,
     type: 'fee',
     title: `Payment recorded — ${fmtMonth(fee.month)}`,
     msg:
