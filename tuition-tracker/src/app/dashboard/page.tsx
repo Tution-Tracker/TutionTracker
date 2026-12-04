@@ -281,7 +281,7 @@ export default function DashboardPage() {
           </div>
 
           <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 xl:grid-cols-4">
-            <div className="group relative overflow-hidden rounded-2xl border border-indigo-200 bg-gradient-to-br from-[#f0edff] to-[#ffffff] p-4 shadow-[0_8px_24px_rgba(15,23,42,0.06)] transition duration-300 hover:-translate-y-1 hover:border-indigo-300/35">
+            <Link href="/dashboard/classes" className="block group relative overflow-hidden rounded-2xl border border-indigo-200 bg-gradient-to-br from-[#f0edff] to-[#ffffff] p-4 shadow-[0_8px_24px_rgba(15,23,42,0.06)] transition duration-300 hover:-translate-y-1 hover:border-indigo-300/35">
               <div className="absolute -right-5 -top-7 h-24 w-24 rounded-full bg-indigo-100/80 blur-2xl transition group-hover:bg-indigo-200/70" />
               <div className="relative flex items-start justify-between">
                 <div>
@@ -291,9 +291,9 @@ export default function DashboardPage() {
                 </div>
                 <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-indigo-100 bg-indigo-50 text-xl">📚</div>
               </div>
-            </div>
+            </Link>
 
-            <div className="group relative overflow-hidden rounded-2xl border border-sky-200 bg-gradient-to-br from-[#e8f6ff] to-[#ffffff] p-4 shadow-[0_8px_24px_rgba(15,23,42,0.06)] transition duration-300 hover:-translate-y-1 hover:border-cyan-300/35">
+            <Link href="/dashboard/students" className="block group relative overflow-hidden rounded-2xl border border-sky-200 bg-gradient-to-br from-[#e8f6ff] to-[#ffffff] p-4 shadow-[0_8px_24px_rgba(15,23,42,0.06)] transition duration-300 hover:-translate-y-1 hover:border-cyan-300/35">
               <div className="absolute -right-5 -top-7 h-24 w-24 rounded-full bg-sky-100/80 blur-2xl" />
               <div className="relative flex items-start justify-between">
                 <div>
@@ -303,9 +303,9 @@ export default function DashboardPage() {
                 </div>
                 <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-sky-100 bg-sky-50 text-xl">👥</div>
               </div>
-            </div>
+            </Link>
 
-            <div className="group relative overflow-hidden rounded-2xl border border-rose-200 bg-gradient-to-br from-[#fff0f2] to-[#ffffff] p-4 shadow-[0_8px_24px_rgba(15,23,42,0.06)] transition duration-300 hover:-translate-y-1 hover:border-rose-300/35">
+            <Link href="/dashboard/fees" className="block group relative overflow-hidden rounded-2xl border border-rose-200 bg-gradient-to-br from-[#fff0f2] to-[#ffffff] p-4 shadow-[0_8px_24px_rgba(15,23,42,0.06)] transition duration-300 hover:-translate-y-1 hover:border-rose-300/35">
               <div className="absolute -right-5 -top-7 h-24 w-24 rounded-full bg-rose-100/80 blur-2xl" />
               <div className="relative flex items-start justify-between">
                 <div>
@@ -315,9 +315,9 @@ export default function DashboardPage() {
                 </div>
                 <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-rose-100 bg-rose-50 text-xl">💳</div>
               </div>
-            </div>
+            </Link>
 
-            <div className="group relative overflow-hidden rounded-2xl border border-emerald-200 bg-gradient-to-br from-[#e6fbf3] to-[#ffffff] p-4 shadow-[0_8px_24px_rgba(15,23,42,0.06)] transition duration-300 hover:-translate-y-1 hover:border-emerald-300/35">
+            <Link href="/dashboard/fees" className="block group relative overflow-hidden rounded-2xl border border-emerald-200 bg-gradient-to-br from-[#e6fbf3] to-[#ffffff] p-4 shadow-[0_8px_24px_rgba(15,23,42,0.06)] transition duration-300 hover:-translate-y-1 hover:border-emerald-300/35">
               <div className="absolute -right-5 -top-7 h-24 w-24 rounded-full bg-emerald-100/80 blur-2xl" />
               <div className="relative flex items-start justify-between">
                 <div>
@@ -327,7 +327,7 @@ export default function DashboardPage() {
                 </div>
                 <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-emerald-100 bg-emerald-50 text-xl">📈</div>
               </div>
-            </div>
+            </Link>
           </div>
         </section>
 
