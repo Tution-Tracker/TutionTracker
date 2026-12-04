@@ -289,7 +289,7 @@ export default function DashboardPage() {
                   <p className="mt-3 text-3xl font-extrabold tracking-tight text-slate-900">{classes.length}</p>
                   <p className="mt-1 text-xs font-medium text-slate-500">{todayClasses.length} scheduled today</p>
                 </div>
-                <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-indigo-100 bg-indigo-50 text-xl">📚</div>
+                <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-indigo-100 bg-indigo-50 text-indigo-600"><svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v15H5.5A1.5 1.5 0 0 0 4 20.5v-15Z" /><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v15h5.5a1.5 1.5 0 0 1 1.5 1.5v-15Z" /></svg></div>
               </div>
             </Link>
 
@@ -301,7 +301,7 @@ export default function DashboardPage() {
                   <p className="mt-3 text-3xl font-extrabold tracking-tight text-slate-900">{students.length}</p>
                   <p className="mt-1 text-xs font-medium text-slate-500">Registered learners</p>
                 </div>
-                <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-sky-100 bg-sky-50 text-xl">👥</div>
+                <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-sky-100 bg-sky-50 text-sky-600"><svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2" /><path d="M3.5 19a5.5 5.5 0 0 1 11 0" /><path d="M16 5.3a3 3 0 0 1 0 5.4M17.5 14a5.5 5.5 0 0 1 3 5" /></svg></div>
               </div>
             </Link>
 
@@ -313,7 +313,7 @@ export default function DashboardPage() {
                   <p className="mt-3 text-2xl font-extrabold tracking-tight text-slate-900">LKR {totalOutstanding.toLocaleString()}</p>
                   <p className="mt-1 text-xs font-medium text-slate-500">{overdue.length} unpaid records</p>
                 </div>
-                <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-rose-100 bg-rose-50 text-xl">💳</div>
+                <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-rose-100 bg-rose-50 text-rose-600"><svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2" /><path d="M3 10.5h18M7 15h3" /></svg></div>
               </div>
             </Link>
 
@@ -325,7 +325,7 @@ export default function DashboardPage() {
                   <p className="mt-3 text-2xl font-extrabold tracking-tight text-slate-900">LKR {curCollected.toLocaleString()}</p>
                   <p className="mt-1 text-xs font-medium text-slate-500">of {curExpected.toLocaleString()} · {curPct}%</p>
                 </div>
-                <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-emerald-100 bg-emerald-50 text-xl">📈</div>
+                <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-emerald-100 bg-emerald-50 text-emerald-600"><svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8" /><path d="M15 7h6v6" /></svg></div>
               </div>
             </Link>
           </div>
@@ -508,7 +508,7 @@ export default function DashboardPage() {
                 <p className="mt-2 text-sm font-semibold text-slate-800">All caught up!</p>
                 <p className="mt-1 text-xs text-slate-600">There are no unpaid fee records.</p>
               </div>
-            ) : (
+            ) : overdue.length < 4 ? (
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse text-left">
                   <thead>
@@ -530,6 +530,64 @@ export default function DashboardPage() {
                     ))}
                   </tbody>
                 </table>
+              </div>
+            ) : (
+              <div>
+                <style>{`
+                  @keyframes overdue-scroll-up {
+                    from { transform: translateY(0); }
+                    to { transform: translateY(-50%); }
+                  }
+                  .overdue-track { animation: overdue-scroll-up 18s linear infinite; }
+                  .overdue-marquee:hover .overdue-track { animation-play-state: paused; }
+                  @media (prefers-reduced-motion: reduce) {
+                    .overdue-track { animation: none; }
+                    .overdue-marquee { overflow-y: auto; }
+                  }
+                `}</style>
+                <table className="w-full table-fixed border-collapse text-left">
+                  <colgroup>
+                    <col style={{ width: '38%' }} />
+                    <col style={{ width: '37%' }} />
+                    <col style={{ width: '25%' }} />
+                  </colgroup>
+                  <thead>
+                    <tr className="border-b border-slate-200 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500">
+                      <th className="px-2 py-3 font-semibold">Student</th>
+                      <th className="px-2 py-3 font-semibold">Class</th>
+                      <th className="px-2 py-3 text-right font-semibold">Amount</th>
+                    </tr>
+                  </thead>
+                </table>
+                <div className="overdue-marquee h-40 overflow-hidden">
+                  <div
+                    className="overdue-track"
+                    style={{ animationDuration: `${Math.min(overdue.length, 6) * 3}s` }}
+                  >
+                    <table className="w-full table-fixed border-collapse text-left">
+                      <colgroup>
+                        <col style={{ width: '38%' }} />
+                        <col style={{ width: '37%' }} />
+                        <col style={{ width: '25%' }} />
+                      </colgroup>
+                      <tbody>
+                        {[...overdue.slice(0, 6), ...overdue.slice(0, 6)].map((f, index) => (
+                          <tr
+                            key={`${f.id}-${index}`}
+                            aria-hidden={index >= Math.min(overdue.length, 6) ? true : undefined}
+                            className="h-11 border-b border-rose-100 transition-colors hover:bg-white/45"
+                          >
+                            <td className="truncate px-3 py-3 text-sm font-bold text-indigo-700">{studentName(f.studentId)}</td>
+                            <td className="truncate px-3 py-3 text-xs font-medium text-slate-600">{className(f.classId).split('–')[0]}</td>
+                            <td className="truncate px-3 py-3 text-right text-sm font-bold text-rose-700">
+                              LKR {(f.amount - f.paid).toLocaleString()}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
               </div>
             )}
           </div>
