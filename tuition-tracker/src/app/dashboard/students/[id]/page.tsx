@@ -18,6 +18,8 @@ import { subscribeFees, feeStatus, feeStatusColor } from '@/lib/feesApi';
 import { subscribeExams, EXAM_TYPES } from '@/lib/examsApi';
 import FeeBadge from '@/components/FeeBadge';
 import PaymentModal from '@/components/PaymentModal';
+import StatCard from '@/components/StatCard';
+import Detail from '@/components/Detail';
 import type { Student } from '@/types/student';
 
 function initials(name: string): string {
@@ -38,15 +40,6 @@ function fmtDate(dateStr: string): string {
     month: 'short',
     year: 'numeric',
   });
-}
-
-function Detail({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <div className="text-xs text-muted">{label}</div>
-      <div className="mt-0.5 text-sm">{value || '—'}</div>
-    </div>
-  );
 }
 
 // { "classId__2026-03-05": { studentId: 'present' } }
@@ -99,28 +92,6 @@ const STATUS_COLOR: Record<AttendanceStatus, string> = {
 };
 
 const HISTORY_PREVIEW = 10;
-
-function StatCard({
-  label,
-  value,
-  sub,
-  color,
-}: {
-  label: string;
-  value: string;
-  sub: string;
-  color?: string;
-}) {
-  return (
-    <div className="card">
-      <div className="text-xs text-muted">{label}</div>
-      <div className="mt-1 text-2xl font-bold" style={color ? { color } : undefined}>
-        {value}
-      </div>
-      <div className="mt-0.5 text-xs text-muted">{sub}</div>
-    </div>
-  );
-}
 
 export default function StudentProfilePage() {
   const { id } = useParams<{ id: string }>();
