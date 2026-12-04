@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, ComponentType, ReactNode } from 'react';
+import { useCallback, useState, ComponentType, ReactNode } from 'react';
 import Header from '@/components/Header';
 
 interface SidebarProps {
@@ -20,14 +20,15 @@ export default function DashboardShell({
   children,
 }: DashboardShellProps) {
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(false);
+  const closeSidebar = useCallback(() => setSidebarOpen(false), []);
 
   return (
     <div className="flex min-h-screen">
-      <SidebarComponent open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+      <SidebarComponent open={sidebarOpen} onClose={closeSidebar} />
 
       {sidebarOpen && (
         <div
-          onClick={() => setSidebarOpen(false)}
+          onClick={closeSidebar}
           className="fixed inset-0 bg-black/60 z-40 md:hidden"
         />
       )}
