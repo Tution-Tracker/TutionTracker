@@ -38,6 +38,11 @@ export default function DashboardPage() {
   const [schedules, setSchedules] = useState<Record<string, any>>({});
   const [fees, setFees] = useState<Fee[]>([]);
   const [heroImageIndex, setHeroImageIndex] = useState(0);
+  const [selectedScheduleDate, setSelectedScheduleDate] = useState<string | null>(null);
+  const [calendarMonth, setCalendarMonth] = useState(() => {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), 1);
+  });
   const autoRanRef = useRef(false);
 
   const heroImages = [
@@ -84,19 +89,35 @@ export default function DashboardPage() {
     [classes, schedules]
   );
 
-  const weekDays = useMemo(() => {
-    const dow = today.getDay();
-    const monday = new Date(today);
-    monday.setDate(today.getDate() - (dow === 0 ? 6 : dow - 1));
-    return Array.from({ length: 7 }, (_, i) => {
-      const d = new Date(monday);
-      d.setDate(monday.getDate() + i);
-      return d;
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [classes, schedules]);
+  const calendarDays = useMemo(() => {
+    const year = calendarMonth.getFullYear();
+    const month = calendarMonth.getMonth();
+    const firstOfMonth = new Date(year, month, 1);
+    const mondayOffset = (firstOfMonth.getDay() + 6) % 7;
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    return [
+      ...Array.from({ length: mondayOffset }, () => null),
+      ...Array.from({ length: daysInMonth }, (_, index) => new Date(year, month, index + 1)),
+    ];
+  }, [calendarMonth]);
 
-  const shortDay = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const selectedDateClasses = useMemo(
+    () => selectedScheduleDate ? getAllClassesOnDate(classes, schedules, selectedScheduleDate) : [],
+    [classes, schedules, selectedScheduleDate]
+  );
+
+  const changeCalendarMonth = (amount: number) => {
+    setCalendarMonth((current) => new Date(current.getFullYear(), current.getMonth() + amount, 1));
+  };
+
+  const formatClassEndTime = (time?: string, duration = 90) => {
+    if (!time) return '';
+    const match = time.match(/^(\d{1,2}):(\d{2})$/);
+    if (!match) return '';
+    const end = new Date();
+    end.setHours(Number(match[1]), Number(match[2]) + duration, 0, 0);
+    return end.toLocaleTimeString('en-LK', { hour: '2-digit', minute: '2-digit', hour12: false });
+  };
 
   const overdue = useMemo(() => fees.filter((f) => feeStatus(f) !== 'paid'), [fees]);
   const totalOutstanding = overdue.reduce((a, f) => a + (f.amount - f.paid), 0);
@@ -266,50 +287,122 @@ export default function DashboardPage() {
             )}
           </div>
 
-          <div className="overflow-hidden rounded-2xl border border-violet-200/80 bg-gradient-to-br from-[#f0edff] via-[#f8f6ff] to-[#eaefff] p-4 shadow-[0_12px_32px_rgba(91,75,160,0.10)] sm:p-5">
-            <div className="mb-4 flex items-center justify-between gap-3">
+          <div className="overflow-hidden rounded-[26px] border border-slate-200/80 bg-white/90 p-3 shadow-[0_12px_32px_rgba(15,23,42,0.08)] sm:p-4">
+            <div className="mb-2 flex items-center justify-between gap-3">
               <div>
                 <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-violet-700">Plan ahead</p>
                 <h2 className="mt-1 text-base font-bold text-slate-900">This week&apos;s schedule</h2>
               </div>
-              <span className="rounded-xl border border-violet-300/15 bg-violet-300/10 px-3 py-1.5 text-xs font-semibold text-violet-200">7 days</span>
+              <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700">
+                Live timetable
+              </span>
             </div>
-            <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
-              {weekDays.map((d, i) => {
-                const dateStr = localISO(d);
-                const dayClasses = getAllClassesOnDate(classes, schedules, dateStr);
-                const isToday = dateStr === todayStr();
-                return (
-                  <div
-                    key={dateStr}
-                    className={`min-h-[108px] rounded-xl border p-1.5 transition sm:p-2 ${
-                      isToday
-                        ? 'border-sky-400 bg-[#dff3ff] shadow-[inset_0_0_18px_rgba(56,189,248,0.16)]'
-                        : 'border-violet-200 bg-white/65'
-                    }`}
-                  >
-                    <div className={`mb-2 text-center text-[10px] font-bold uppercase tracking-wide sm:text-xs ${isToday ? 'text-sky-700' : 'text-slate-500'}`}>
-                      {shortDay[i]}
-                      <div className={`mt-1 text-sm sm:text-base ${isToday ? 'text-slate-900' : 'text-slate-700'}`}>{d.getDate()}</div>
-                    </div>
-                    {dayClasses.length ? (
-                      <div className="space-y-1">
-                        {dayClasses.map((c) => (
-                          <div
-                            key={c.id}
-                            title={c.name}
-                            className="rounded-md border border-violet-100 bg-violet-50 px-1 py-1 text-center text-[9px] font-medium leading-tight text-violet-800 sm:text-[10px]"
-                          >
-                            {c.name.split('–')[0].trim().slice(0, 12)}
+
+            <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)] lg:items-start">
+            <div className="w-full max-w-[420px] rounded-[18px] border border-slate-100 bg-[#fbfcfc] p-1 shadow-sm sm:p-1.5">
+              <div className="mb-1 flex items-center justify-between px-1">
+                <h3 className="text-base font-semibold text-slate-800">
+                  {calendarMonth.toLocaleDateString('en-LK', { month: 'long', year: 'numeric' })}
+                </h3>
+                <div className="flex items-center gap-1">
+                  <button type="button" onClick={() => changeCalendarMonth(-1)} aria-label="Previous month"
+                    className="flex h-8 w-8 items-center justify-center rounded-full text-xl text-slate-600 transition hover:bg-slate-100 hover:text-slate-900">‹</button>
+                  <button type="button" onClick={() => changeCalendarMonth(1)} aria-label="Next month"
+                    className="flex h-8 w-8 items-center justify-center rounded-full text-xl text-slate-600 transition hover:bg-slate-100 hover:text-slate-900">›</button>
+                </div>
+              </div>
+
+              <div className="mb-0.5 grid grid-cols-7 gap-0.5 text-center">
+                {['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'].map((day) => (
+                  <div key={day} className="py-1 text-[10px] font-semibold text-slate-500 sm:text-xs">{day}</div>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-7 gap-0.5">
+                {calendarDays.map((date, index) => {
+                  if (!date) return <div key={`empty-${index}`} aria-hidden="true" />;
+                  const dateStr = localISO(date);
+                  const dayClasses = getAllClassesOnDate(classes, schedules, dateStr);
+                  const isSelected = selectedScheduleDate !== null && dateStr === selectedScheduleDate;
+                  const isTodayDate = dateStr === todayStr();
+                  return (
+                    <button key={dateStr} type="button"
+                      onClick={() => setSelectedScheduleDate((current) => current === dateStr ? null : dateStr)}
+                      aria-pressed={isSelected}
+                      aria-label={`${date.toLocaleDateString('en-LK', { dateStyle: 'full' })}, ${dayClasses.length} classes`}
+                      className={`relative flex min-h-[24px] flex-col items-center justify-center rounded-md border text-[10px] transition sm:min-h-[27px] sm:text-[11px] ${
+                        isSelected ? 'border-teal-700 bg-teal-700 font-semibold text-white shadow-sm'
+                          : isTodayDate ? 'border-teal-700 bg-white font-semibold text-teal-800'
+                          : 'border-transparent bg-transparent text-slate-800 hover:border-slate-200 hover:bg-slate-50'
+                      }`}>
+                      <span>{date.getDate()}</span>
+                      {dayClasses.length > 0 && (
+                        <span className="mt-0.5 flex h-1 items-center justify-center gap-0.5">
+                          {dayClasses.slice(0, 3).map((c: ClassItem, index: number) => (
+                            <span key={c.id || index} className={`h-1 w-1 rounded-full ${
+                              isSelected ? 'bg-white' : ['bg-teal-600', 'bg-amber-500', 'bg-rose-500'][index % 3]
+                            }`} />
+                          ))}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {selectedScheduleDate && (
+            <div className="mt-0 min-w-0 rounded-[18px] border border-slate-100 bg-white p-3 sm:p-4">
+              <div className="mb-3 flex items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-base font-semibold text-slate-900">
+                    {new Date(`${selectedScheduleDate}T00:00:00`).toLocaleDateString('en-LK', {
+                      weekday: 'short', day: 'numeric', month: 'short'
+                    })}
+                  </h3>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    {selectedScheduleDate} · {selectedDateClasses.length} {selectedDateClasses.length === 1 ? 'lesson' : 'lessons'}
+                  </p>
+                </div>
+                <span className="text-xs font-semibold text-teal-700">Timetable</span>
+              </div>
+
+              {selectedDateClasses.length === 0 ? (
+                <div className="flex min-h-24 flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 text-center">
+                  <p className="text-sm font-medium text-slate-600">No classes scheduled</p>
+                  <p className="mt-1 text-xs text-slate-400">Select another date to view its timetable.</p>
+                </div>
+              ) : (
+                <div className="flex flex-col gap-2">
+                  {selectedDateClasses.map((c: ClassItem, index: number) => {
+                    const endTime = formatClassEndTime(c.time, c.duration || 90);
+                    const accents = [
+                      'border-l-blue-400 bg-blue-50/80',
+                      'border-l-teal-500 bg-teal-50/80',
+                      'border-l-amber-500 bg-amber-50/80',
+                      'border-l-rose-400 bg-rose-50/80'
+                    ];
+                    return (
+                      <Link key={c.id} href={`/dashboard/classes/${c.id}`}
+                        className={`flex items-center gap-3 rounded-2xl border border-slate-100 border-l-[3px] px-3 py-3 transition hover:brightness-[0.98] ${accents[index % accents.length]}`}>
+                        <div className="min-w-[58px] text-[11px] leading-5 text-slate-600">
+                          <div className="font-semibold text-slate-800">{c.time || 'Time TBA'}</div>
+                          {endTime && <div>{endTime}</div>}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate text-sm font-semibold text-slate-800">{c.name}</div>
+                          <div className="mt-1 truncate text-xs text-slate-500">
+                            {c.venue || 'Venue not set'}{c.duration ? ` · ${c.duration} min` : ''}
                           </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <div className="pt-1 text-center text-[10px] text-slate-500">—</div>
-                    )}
-                  </div>
-                );
-              })}
+                        </div>
+                        <span className="text-slate-400">›</span>
+                      </Link>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+            )}
             </div>
           </div>
         </section>
