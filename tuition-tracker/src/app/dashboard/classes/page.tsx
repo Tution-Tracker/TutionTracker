@@ -1,55 +1,41 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import {
   subscribeClasses,
   subscribeAllSchedules,
-  addClass,
   updateClass,
   deleteClass,
   type ClassDoc,
-  type ClassInput,
   type ClassStudent,
   type SchedulesMap,
 } from '@/lib/classesApi';
 import { subscribeStudents } from '@/lib/studentsApi';
 import { getClassDefaultDates } from '@/lib/dateUtils';
-import Modal from '@/components/Modal';
+import ClassFormModal, { DAY_OPTIONS } from '@/components/ClassFormModal';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import { useToast } from '@/context/ToastContext';
 
-const DAY_OPTIONS = [
-  'Monday',
-  'Tuesday',
-  'Wednesday',
-  'Thursday',
-  'Friday',
-  'Saturday',
-  'Sunday',
-] as const;
-
-type DayOption = (typeof DAY_OPTIONS)[number];
-
-type ClassFormState = {
-  name: string;
-  day: DayOption | string;
-  time: string;
-  duration: number | string;
-  fee: number | string;
-  venue: string;
-  max: number | string;
-};
-
-const emptyForm: ClassFormState = {
-  name: '',
-  day: 'Monday',
-  time: '09:00',
-  duration: 90,
-  fee: '',
-  venue: '',
-  max: 30,
-};
+function IconText({
+  src,
+  size = 14,
+  children,
+}: {
+  src: string;
+  size?: number;
+  children: ReactNode;
+}) {
+  return (
+    <span className="inline-flex items-center gap-1">
+      <span className="flex w-4 shrink-0 justify-center opacity-60">
+        <Image src={src} alt="" width={size} height={size} />
+      </span>
+      {children}
+    </span>
+  );
+}
 
 type StatusFilter = 'active' | 'archived' | 'all';
 
@@ -65,9 +51,7 @@ export default function ClassesPage() {
   const searchBarRef = useRef<HTMLDivElement | null>(null);
 
   const [modalOpen, setModalOpen] = useState(false);
-  const [editId, setEditId] = useState<string | null>(null);
-  const [form, setForm] = useState<ClassFormState>(emptyForm);
-  const [saving, setSaving] = useState(false);
+  const [editingClass, setEditingClass] = useState<ClassDoc | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -104,54 +88,13 @@ export default function ClassesPage() {
   }, [classes, search, dayFilter, statusFilter]);
 
   function openNew() {
-    setEditId(null);
-    setForm(emptyForm);
+    setEditingClass(null);
     setModalOpen(true);
   }
 
   function openEdit(c: ClassDoc) {
-    setEditId(c.id);
-    setForm({
-      name: c.name,
-      day: c.day,
-      time: c.time,
-      duration: c.duration || 90,
-      fee: c.fee,
-      venue: c.venue || '',
-      max: c.max || 30,
-    });
+    setEditingClass(c);
     setModalOpen(true);
-  }
-
-  async function handleSave() {
-    if (!form.name.trim() || form.fee === '' || form.fee == null) {
-      toast('Please fill name and fee', 'amber');
-      return;
-    }
-    setSaving(true);
-    try {
-      const data: ClassInput = {
-        name: form.name.trim(),
-        day: form.day,
-        time: form.time,
-        duration: parseInt(String(form.duration), 10) || 90,
-        fee: parseInt(String(form.fee), 10) || 0,
-        venue: form.venue.trim(),
-        max: parseInt(String(form.max), 10) || 30,
-      };
-      if (editId) {
-        await updateClass(editId, data);
-        toast('Class updated!');
-      } else {
-        await addClass(data);
-        toast('Class created!');
-      }
-      setModalOpen(false);
-    } catch {
-      toast('Something went wrong saving the class', 'red');
-    } finally {
-      setSaving(false);
-    }
   }
 
   async function handleDelete() {
@@ -167,6 +110,16 @@ export default function ClassesPage() {
     }
   }
 
+   async function handleArchive(c: ClassDoc) {
+    const archiving = !c.archived;
+    try {
+      await updateClass(c.id, { archived: archiving });
+      toast(archiving ? 'Class archived' : 'Class restored', 'amber');
+    } catch {
+      toast('Could not update the class', 'red');
+    }
+  }
+
   const now = new Date();
 
   return (
@@ -177,7 +130,8 @@ export default function ClassesPage() {
           <div className="mt-1 text-sm text-muted">All teaching batches</div>
         </div>
         <button type="button" className="btn btn-primary" onClick={openNew}>
-          + New class
+          <Image src="/general/add.png" alt="" width={16} height={16} />
+          New class
         </button>
       </div>
 
@@ -234,7 +188,14 @@ export default function ClassesPage() {
 
       {list.length === 0 ? (
         <div className="py-11 text-center text-muted">
-          <div className="mb-2.5 text-4xl">📚</div>
+          <Image
+            src="/general/classroom.png"
+            alt=""
+            width={76}
+            height={76}
+            loading="eager"
+            className="mx-auto mb-2.5"
+          />
           <p>No classes. Create one!</p>
         </div>
       ) : (
@@ -257,8 +218,8 @@ export default function ClassesPage() {
                   aria-label={c.name}
                 />
                 <div className="pointer-events-none relative mb-2.5 flex justify-between">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-accent/15 text-lg">
-                    📚
+                  <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-accent/15">
+                    <Image src="/general/classroom.png" alt="" width={26} height={26} />
                   </div>
                 </div>
                 <div className="pointer-events-none relative mb-1 flex items-center gap-2 text-[14px] font-bold text-foreground">
@@ -269,22 +230,32 @@ export default function ClassesPage() {
                     </span>
                   )}
                 </div>
-                <div className="pointer-events-none relative flex flex-col gap-0.5 text-xs text-muted">
-                  <span>
-                    📅 {c.day} · 🕐 {c.time} ({c.duration || 90} min)
-                  </span>
-                  <span>
-                    📍 {c.venue || '—'} · 💰 LKR {Number(c.fee || 0).toLocaleString()}/mo
-                  </span>
+                <div className="pointer-events-none relative flex flex-col gap-1 text-xs text-muted">
+                 <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                     <IconText src="/general/calendar.png">{c.day}</IconText>
+                     <span>·</span>
+                     <IconText src="/general/time.png" size={12}>
+                       {c.time} ({c.duration || 90} min)
+                     </IconText>
+                 </div>
+                 <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                    <IconText src="/general/location-pin.png">{c.venue || '—'}</IconText>
+                    <span>·</span>
+                    <IconText src="/general/coin.png" size={12}>
+                      LKR {Number(c.fee || 0).toLocaleString()}/mo
+                    </IconText>
+                  </div>
                 </div>
                 <hr className="my-3.5 border-border" />
                 <div className="relative flex justify-between text-xs text-muted">
-                  <span>
-                    👥 {studCount}/{c.max}
-                  </span>
-                  <span>🗓 {scheduledThisMonth.length} sessions this month</span>
+                  <IconText src="/general/student-count.png" size={16}>
+                    {studCount}/{c.max}
+                  </IconText>
+                  <IconText src="/general/number-1.png" size={12}>
+                    {scheduledThisMonth.length} sessions this month
+                  </IconText>
                 </div>
-                <div className="relative mt-3 flex gap-1.5">
+                <div className="relative mt-3 flex items-center gap-1.5">
                   <button
                     type="button"
                     className="btn btn-outline btn-sm px-2 py-1 text-xs"
@@ -305,6 +276,23 @@ export default function ClassesPage() {
                   >
                     Delete
                   </button>
+                  <button
+                    type="button"
+                    className="ml-auto rounded-md p-1 hover:bg-card2"
+                    title={c.archived ? 'Unarchive class' : 'Archive class'}
+                    aria-label={c.archived ? 'Unarchive class' : 'Archive class'}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      handleArchive(c);
+                    }}
+                  >
+                    <Image
+                      src={c.archived ? '/general/unarchive.png' : '/general/archive.png'}
+                      alt=""
+                      width={20}
+                      height={20}
+                    />
+                  </button>
                 </div>
               </div>
             );
@@ -312,94 +300,11 @@ export default function ClassesPage() {
         </div>
       )}
 
-      <Modal
+      <ClassFormModal
         open={modalOpen}
         onClose={() => setModalOpen(false)}
-        title={editId ? 'Edit class' : 'New class'}
-        icon="📚"
-      >
-        <div className="form-group pt-1">
-          <label>Class / subject name</label>
-          <input
-            value={form.name}
-            onChange={(e) => setForm({ ...form, name: e.target.value })}
-            placeholder="A/L Physics – Batch B"
-          />
-        </div>
-        <div className="grid grid-cols-2 gap-2.5 pt-1">
-          <div className="form-group">
-            <label>Weekly day</label>
-            <select
-              value={form.day}
-              onChange={(e) => setForm({ ...form, day: e.target.value })}
-            >
-              {DAY_OPTIONS.map((d) => (
-                <option key={d}>{d}</option>
-              ))}
-            </select>
-          </div>
-          <div className="form-group pt-1">
-            <label>Start time</label>
-            <input
-              type="time"
-              value={form.time}
-              onChange={(e) => setForm({ ...form, time: e.target.value })}
-            />
-          </div>
-        </div>
-        <div className="grid grid-cols-2 gap-2.5 pt-1">
-          <div className="form-group">
-            <label>Duration (min)</label>
-            <input
-              type="number"
-              value={form.duration}
-              onChange={(e) => setForm({ ...form, duration: e.target.value })}
-            />
-          </div>
-          <div className="form-group pt-1">
-            <label>Monthly fee (LKR)</label>
-            <input
-              type="number"
-              value={form.fee}
-              onChange={(e) => setForm({ ...form, fee: e.target.value })}
-              placeholder="3500"
-            />
-          </div>
-        </div>
-        <div className="form-group pt-1">
-          <label>Venue</label>
-          <input
-            value={form.venue}
-            onChange={(e) => setForm({ ...form, venue: e.target.value })}
-            placeholder="Room 1"
-          />
-        </div>
-        <div className="form-group pt-1">
-          <label>Max students</label>
-          <input
-            type="number"
-            value={form.max}
-            onChange={(e) => setForm({ ...form, max: e.target.value })}
-          />
-        </div>
-        <div className="mt-4 flex justify-end gap-2">
-          <button
-            type="button"
-            className="btn btn-outline"
-            onClick={() => setModalOpen(false)}
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={handleSave}
-            disabled={saving}
-          >
-            {saving ? 'Saving…' : 'Save'}
-          </button>
-        </div>
-      </Modal>
+        classDoc={editingClass}
+      />
 
       <ConfirmDialog
         open={!!confirmId}
