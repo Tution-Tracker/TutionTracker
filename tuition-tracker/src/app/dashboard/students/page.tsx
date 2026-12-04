@@ -32,16 +32,10 @@ export default function StudentsPage() {
   const [search, setSearch] = useState('');
 
   useEffect(() => {
-    const unsubscribe = subscribeStudents(
-      (list) => {
-        setStudents(list);
-        setLoading(false);
-      },
-      () => {
-        setLoadError('Could not load students. Check the browser console.');
-        setLoading(false);
-      }
-    );
+      const unsubscribe = subscribeStudents((list) => {
+      setStudents(list as Student[]);
+      setLoading(false);
+    });
     return () => unsubscribe();
   }, []);
 
