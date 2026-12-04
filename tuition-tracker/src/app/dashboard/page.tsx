@@ -32,6 +32,45 @@ interface Fee {
   [key: string]: any;
 }
 
+const quickLinks = [
+  {
+    label: 'Classes',
+    href: '/dashboard/classes',
+    tile: 'bg-emerald-100 text-emerald-700',
+    icon: (<><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v15H5.5A1.5 1.5 0 0 0 4 20.5v-15Z" /><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v15h5.5a1.5 1.5 0 0 1 1.5 1.5v-15Z" /></>),
+  },
+  {
+    label: 'Calendar',
+    href: '/dashboard/calendar',
+    tile: 'bg-blue-100 text-blue-700',
+    icon: (<><rect x="4" y="5" width="16" height="15" rx="2" /><path d="M4 10h16M8 3v4M16 3v4" /></>),
+  },
+  {
+    label: 'Students',
+    href: '/dashboard/students',
+    tile: 'bg-amber-100 text-amber-700',
+    icon: (<><circle cx="9" cy="8" r="3.2" /><path d="M3.5 19a5.5 5.5 0 0 1 11 0" /><path d="M16 5.3a3 3 0 0 1 0 5.4M17.5 14a5.5 5.5 0 0 1 3 5" /></>),
+  },
+  {
+    label: 'Attendance',
+    href: '/dashboard/attendance',
+    tile: 'bg-teal-100 text-teal-700',
+    icon: (<><rect x="5" y="4" width="14" height="17" rx="2" /><path d="M9 4V3h6v1M9 13l2 2 4-4" /></>),
+  },
+  {
+    label: 'Exams',
+    href: '/dashboard/exams',
+    tile: 'bg-rose-100 text-rose-700',
+    icon: (<><path d="M6 3h9l4 4v14H6V3Z" /><path d="M14 3v5h5M9 13h6M9 17h6" /></>),
+  },
+  {
+    label: 'Fees',
+    href: '/dashboard/fees',
+    tile: 'bg-violet-100 text-violet-700',
+    icon: (<><rect x="3" y="6" width="18" height="13" rx="2" /><path d="M3 10.5h18M7 15h3" /></>),
+  },
+];
+
 export default function DashboardPage() {
   const [classes, setClasses] = useState<ClassItem[]>([]);
   const [students, setStudents] = useState<Student[]>([]);
@@ -185,6 +224,50 @@ export default function DashboardPage() {
           </div>
           <div className="absolute -bottom-16 right-10 hidden h-48 w-48 rounded-full border border-white/10 bg-white/[0.04] blur-[1px] lg:block" />
           <div className="absolute -bottom-24 right-28 hidden h-48 w-48 rounded-full border border-white/10 lg:block" />
+        </section>
+
+        {/* Quick links */}
+        <section className="mb-6 rounded-[26px] border border-slate-200/70 bg-white/90 p-4 shadow-[0_12px_32px_rgba(15,23,42,0.08)] sm:p-6">
+          <h2 className="mb-4 text-lg font-bold text-slate-900">Quick links</h2>
+          <style>{`
+            @keyframes quick-links-scroll {
+              from { transform: translateX(0); }
+              to { transform: translateX(-50%); }
+            }
+            .quick-links-track { animation: quick-links-scroll 30s linear infinite; }
+            .quick-links-marquee:hover .quick-links-track { animation-play-state: paused; }
+            @media (prefers-reduced-motion: reduce) {
+              .quick-links-track { animation: none; }
+              .quick-links-marquee { overflow-x: auto; }
+            }
+          `}</style>
+          <div
+            className="quick-links-marquee overflow-hidden"
+            style={{
+              WebkitMaskImage: 'linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent)',
+              maskImage: 'linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent)',
+            }}
+          >
+            <div className="quick-links-track flex w-max">
+              {[...quickLinks, ...quickLinks, ...quickLinks, ...quickLinks].map((q, index) => (
+                <div key={`${q.href}-${index}`} className="w-40 shrink-0 pr-3 sm:w-44">
+                  <Link
+                    href={q.href}
+                    tabIndex={index < quickLinks.length ? 0 : -1}
+                    aria-hidden={index < quickLinks.length ? undefined : true}
+                    className="group flex flex-col items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50/80 px-3 py-5 transition hover:border-slate-300 hover:bg-white hover:shadow-md"
+                  >
+                    <span className={`flex h-12 w-12 items-center justify-center rounded-2xl ${q.tile}`}>
+                      <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        {q.icon}
+                      </svg>
+                    </span>
+                    <span className="text-sm font-medium text-slate-800">{q.label}</span>
+                  </Link>
+                </div>
+              ))}
+            </div>
+          </div>
         </section>
 
         {/* Overview cards */}
