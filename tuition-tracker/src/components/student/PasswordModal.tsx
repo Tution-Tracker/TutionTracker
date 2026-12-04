@@ -53,9 +53,7 @@ export default function PasswordModal({ open, onClose, hasPassword }: PasswordMo
     <Modal
       open={open}
       onClose={onClose}
-      title={hasPassword ? 'Change password' : 'Set a password'}
-      icon="ti ti-key"
-    >
+      title={hasPassword ? 'Change password' : 'Set a password'}>
       {!hasPassword && (
         <p className="text-sm text-muted mb-4 leading-snug">
           You signed in with your NIC. Choose a password from now on you&apos;ll sign in with your email and this
