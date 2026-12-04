@@ -54,7 +54,7 @@ const STATUS_LABEL: Record<SessionStatus, StatusLabel> = {
   extra: { text: 'Extra', color: 'bg-amber/15 text-amber' },
 };
 
-<<<<<<< HEAD
+
 /**
  * Shared day-actions card used by:
  *   - /dashboard/calendar  (all classes on a date)
@@ -66,9 +66,9 @@ const STATUS_LABEL: Record<SessionStatus, StatusLabel> = {
  * studentsByClassId: { [classId]: [enrolled students] }
  * schedules: { [classId]: { cancelled, extra, extraTimes } }
  */
-=======
 
->>>>>>> main
+
+
 export default function GlobalDateActionsModal({
   open,
   onClose,

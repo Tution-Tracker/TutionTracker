@@ -191,7 +191,7 @@ export default function CalendarPage() {
             </div>
             <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">Calendar</h1>
             <p className="mt-1 max-w-xl text-sm text-indigo-100 sm:text-[15px]">
-              Every class's schedule in one place — click a day to cancel a session or add an extra one
+              Every class's schedule in one place
             </p>
           </div>
           <div className="flex items-center gap-2 self-start rounded-xl border border-white/20 bg-white/10 px-4 py-3 backdrop-blur-sm sm:self-auto">
