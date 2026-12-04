@@ -13,9 +13,12 @@ import { useToast } from '@/context/ToastContext';
 import { subscribeAdminProfile, saveAdminProfile, EMPTY_PROFILE, LIMITS } from '@/lib/adminProfileApi';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import Field from '@/components/profile/Field';
+import ActivityLogTab from '@/components/profile/ActivityLogTab';
+import DataExportTab from '@/components/profile/DataExportTab';
+import { logActivity } from '@/lib/activityLog';
 import type { AdminProfile, AdminProfileTextField, Place } from '@/types';
 
-type TabId = 'details' | 'places' | 'security';
+type TabId = 'details' | 'places' | 'activity' | 'data' | 'security';
 type ToastFn = ReturnType<typeof useToast>['toast'];
 type DetailErrors = Partial<Record<AdminProfileTextField, string>>;
 type StatusMsg = { type: '' | 'ok' | 'err'; text: string };
@@ -23,6 +26,8 @@ type StatusMsg = { type: '' | 'ok' | 'err'; text: string };
 const TABS: { id: TabId; label: string }[] = [
   { id: 'details', label: 'Details' },
   { id: 'places', label: 'Class places' },
+  { id: 'activity', label: 'Activity log' },
+  { id: 'data', label: 'Data & export' },
   { id: 'security', label: 'Security' },
 ];
 
@@ -118,7 +123,7 @@ export default function AdminProfilePage() {
     try {
       const clean: Partial<Record<AdminProfileTextField, string>> = {};
       detailKeys.forEach((k) => (clean[k] = (form[k] || '').trim()));
-      await saveAdminProfile(uid, clean);
+      await saveAdminProfile(uid, clean, 'Updated admin profile details');
       setForm((f) => ({ ...f, ...clean }));
       toast('Profile saved');
     } catch {
@@ -133,8 +138,8 @@ export default function AdminProfilePage() {
   return (
     <div className="max-w-4xl">
       <div className="flex items-center gap-4 mb-5">
-        <div className="w-14 h-14 rounded-full bg-accent/[0.15] flex items-center justify-center shrink-0 overflow-hidden">
-          <img src="/icons/user.png" alt="Admin profile" className="w-full h-full object-cover"/>
+        <div className="w-14 h-14 rounded-full bg-accent/[0.15] text-accent2 flex items-center justify-center font-bold text-xl shrink-0">
+          {initial}
         </div>
         <div className="min-w-0">
           <h1 className="text-xl font-bold text-white truncate">{saved.name || 'Admin profile'}</h1>
@@ -230,6 +235,8 @@ export default function AdminProfilePage() {
           )}
 
           {tab === 'places' && <PlacesTab uid={uid} places={saved.places} toast={toast} />}
+          {tab === 'activity' && <ActivityLogTab />}
+          {tab === 'data' && <DataExportTab toast={toast} />}
           {tab === 'security' && <SecurityTab user={user} toast={toast} />}
         </>
       )}
@@ -237,7 +244,7 @@ export default function AdminProfilePage() {
   );
 }
 
-// class places
+/* ───────────────────────── Class places ───────────────────────── */
 
 const EMPTY_PLACE = { name: '', address: '', notes: '' };
 
@@ -262,11 +269,11 @@ function PlacesTab({ uid, places, toast }: { uid: string | undefined; places: Pl
     setNameErr('');
   }
 
-  async function persist(next: Place[], message: string): Promise<boolean> {
+  async function persist(next: Place[], message: string, logSummary: string): Promise<boolean> {
     if (!uid) return false;
     setBusy(true);
     try {
-      await saveAdminProfile(uid, { places: next });
+      await saveAdminProfile(uid, { places: next }, logSummary);
       toast(message);
       return true;
     } catch {
@@ -295,13 +302,14 @@ function PlacesTab({ uid, places, toast }: { uid: string | undefined; places: Pl
     }
     const item: Place = { id: editingId || newId(), name, address: form.address.trim(), notes: form.notes.trim() };
     const next = editingId ? places.map((p) => (p.id === editingId ? item : p)) : [...places, item];
-    if (await persist(next, editingId ? 'Place updated' : 'Place added')) reset();
+    if (await persist(next, editingId ? 'Place updated' : 'Place added', `${editingId ? 'Edited' : 'Added'} class place "${name}"`)) reset();
   }
 
   async function confirmRemove() {
+    const removed = places.find((p) => p.id === removeId);
     const next = places.filter((p) => p.id !== removeId);
     setRemoveId(null);
-    if (await persist(next, 'Place removed') && editingId === removeId) reset();
+    if (await persist(next, 'Place removed', `Removed class place "${removed?.name || ''}"`) && editingId === removeId) reset();
   }
 
   return (
@@ -315,9 +323,7 @@ function PlacesTab({ uid, places, toast }: { uid: string | undefined; places: Pl
           <div className="flex flex-col gap-2.5">
             {places.map((p) => (
               <div key={p.id} className="card flex items-start gap-3">
-                <div className="text-lg leading-none mt-0.5">
-                  <img src="/icons/place.png" alt="Place" className="w-5 h-5" />
-                </div>
+                <div className="text-lg leading-none mt-0.5">📍</div>
                 <div className="min-w-0 flex-1">
                   <div className="text-sm font-semibold text-white">{p.name}</div>
                   {p.address && <div className="text-sm text-muted mt-0.5">{p.address}</div>}
@@ -389,7 +395,7 @@ function PlacesTab({ uid, places, toast }: { uid: string | undefined; places: Pl
   );
 }
 
-// security tab
+/* ───────────────────────── Security ───────────────────────── */
 
 function SecurityTab({ user, toast }: { user: User | null; toast: ToastFn }) {
   // sign-in email
@@ -429,6 +435,7 @@ function SecurityTab({ user, toast }: { user: User | null; toast: ToastFn }) {
       });
       setNewEmail('');
       setEmailPw('');
+      logActivity('security.email_change', { entityType: 'admin', entityId: user.uid, summary: `Requested a sign-in email change to ${next}` });
       toast('Verification email sent');
     } catch (err) {
       setEmailMsg({ type: 'err', text: authErrorMessage(err) });
@@ -453,6 +460,7 @@ function SecurityTab({ user, toast }: { user: User | null; toast: ToastFn }) {
       setNewPw('');
       setConfirmPw('');
       setPwMsg({ type: 'ok', text: 'Password updated.' });
+      logActivity('security.password_change', { entityType: 'admin', entityId: user.uid, summary: 'Changed the admin password' });
       toast('Password updated');
     } catch (err) {
       setPwMsg({ type: 'err', text: authErrorMessage(err) });

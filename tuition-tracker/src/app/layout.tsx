@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 
 import { AuthProvider } from '@/context/Authentication';
+import { StudentAuthProvider } from '@/context/studentAuthentication';
 import { ToastProvider } from '@/context/ToastContext';
 
 export const metadata: Metadata = {
@@ -26,7 +27,9 @@ export default function RootLayout({
 
       <body>
         <AuthProvider>
+          <StudentAuthProvider>
               <ToastProvider>{children}</ToastProvider>
+          </StudentAuthProvider>
         </AuthProvider>
       </body>
     </html>

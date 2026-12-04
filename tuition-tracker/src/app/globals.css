@@ -375,3 +375,7 @@ body {
   --tw-text-opacity: 1;
   color: lab(var(--red-raw) / var(--tw-text-opacity, 1));
 }
+
+.size40{
+  font-size: 40px;
+}
