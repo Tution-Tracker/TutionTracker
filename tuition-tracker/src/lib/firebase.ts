@@ -12,7 +12,9 @@ const firebaseConfig: FirebaseOptions = {
   appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
 };
 
-const app: FirebaseApp = getApps().length ? getApp() : initializeApp(firebaseConfig);
+const app: FirebaseApp = getApps().some((existingApp) => existingApp.name === '[DEFAULT]')
+  ? getApp()
+  : initializeApp(firebaseConfig);
 
 export const auth: Auth = getAuth(app);
 export const db: Firestore = getFirestore(app);

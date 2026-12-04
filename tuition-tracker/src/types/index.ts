@@ -65,6 +65,7 @@ export interface FeeRecord {
   paid: number;
   method?: string;
   paidDate?: string;
+  note?: string;
 }
 
 export interface ClassRef {

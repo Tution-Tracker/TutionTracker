@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/context/Authentication';
@@ -76,6 +76,7 @@ export default function Sidebar({
   const { logout } = useAuth();
   const { profile } = useAdminProfile();
   const router = useRouter();
+  const previousPathname = useRef(pathname);
 
   /*
    * Notification functionality temporarily disabled.
@@ -97,12 +98,13 @@ export default function Sidebar({
   // Highlight profile when currently on the profile page
   const onProfile = pathname === '/dashboard/profile';
 
-  // Close mobile sidebar when route changes
+  // Close the mobile sidebar after navigation, not when it opens.
   useEffect(() => {
-    if (open && onClose) {
-      onClose();
+    if (previousPathname.current !== pathname) {
+      previousPathname.current = pathname;
+      onClose?.();
     }
-  }, [pathname, open, onClose]);
+  }, [pathname, onClose]);
 
   async function handleLogout() {
     await logout();
