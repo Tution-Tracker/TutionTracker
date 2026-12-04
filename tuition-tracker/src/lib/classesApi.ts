@@ -1,3 +1,4 @@
+import { logActivity, nameOf } from '@/lib/activityLog';
 import { db as defaultDb } from '@/lib/firebase';
 import {
   collection,
@@ -64,16 +65,16 @@ const db = defaultDb;
 const classesCol = collection(db, 'classes');
 
 /**
- * Live subscription to all classes, ordered by name. Accepts an optional
- * Firestore instance — the student portal passes `studentDb` (see
- * lib/firebaseStudent.js) so reads happen under the student's own
- * Firebase Auth session, which firestore.rules can then authorize.
+ * Live subscription to all classes, ordered by name.
+ * Accepts an optional Firestore instance so the student portal can use
+ * studentDb under the student's own Firebase Auth session.
  */
 export function subscribeClasses(
   callback: (classes: ClassDoc[]) => void,
   firestore: Firestore = db
 ): Unsubscribe {
   const q = query(collection(firestore, 'classes'), orderBy('name'));
+
   return onSnapshot(q, (snap) => {
     callback(
       snap.docs.map((d) => ({
@@ -84,42 +85,104 @@ export function subscribeClasses(
   });
 }
 
+/**
+ * Add a new class.
+ */
 export async function addClass(data: ClassInput) {
-  return addDoc(classesCol, data);
+  const ref = await addDoc(classesCol, data);
+
+  logActivity('class.create', {
+    entityType: 'class',
+    entityId: ref.id,
+    entityName: data.name,
+    summary: `Created class "${data.name}"`,
+  });
+
+  return ref;
 }
 
-export async function updateClass(id: string, data: Partial<ClassInput>) {
-  return updateDoc(doc(db, 'classes', id), data);
+/**
+ * Update an existing class.
+ */
+export async function updateClass(
+  id: string,
+  data: Partial<ClassInput>
+) {
+  await updateDoc(doc(db, 'classes', id), data);
+
+  const name = data.name || (await nameOf('classes', id));
+
+  const action =
+    data.archived === true
+      ? 'class.archive'
+      : data.archived === false
+        ? 'class.unarchive'
+        : 'class.update';
+
+  const verb =
+    data.archived === true
+      ? 'Archived'
+      : data.archived === false
+        ? 'Restored from archive'
+        : 'Edited';
+
+  logActivity(action, {
+    entityType: 'class',
+    entityId: id,
+    entityName: name,
+    summary:
+      action === 'class.update'
+        ? `Edited class "${name}" (${Object.keys(data).join(', ')})`
+        : `${verb} class "${name}"`,
+  });
 }
 
-/** Deletes a class, its schedule doc, and unenrolls any students from it. */
+/**
+ * Deletes a class, its schedule doc, and unenrolls any students from it.
+ */
 export async function deleteClass(
   id: string,
   studentsWithThisClass: ClassStudent[]
 ) {
+  const name = await nameOf('classes', id);
+
   const batch = writeBatch(db);
+
   batch.delete(doc(db, 'classes', id));
   batch.delete(doc(db, 'classSchedule', id));
+
   studentsWithThisClass.forEach((s) => {
     batch.update(doc(db, 'students', s.id), {
       classIds: arrayRemove(id),
     });
   });
-  return batch.commit();
+
+  await batch.commit();
+
+  logActivity('class.delete', {
+    entityType: 'class',
+    entityId: id,
+    entityName: name,
+    summary: `Deleted class "${name}" and unenrolled ${studentsWithThisClass.length} student(s)`,
+  });
 }
 
 /**
- * Live subscription to every class's schedule doc, merged into
- * { [classId]: { cancelled: string[], extra: string[], extraTimes?: { [date]: 'HH:MM' } } }.
- * extraTimes holds per-date time overrides for BOTH scheduled and extra sessions.
+ * Live subscription to every class's schedule doc, merged into:
+ * { [classId]: { cancelled, extra, extraTimes? } }.
+ *
+ * extraTimes holds per-date time overrides for both scheduled
+ * and extra sessions.
  */
 export function subscribeAllSchedules(
   callback: (map: SchedulesMap) => void,
   firestore: Firestore = db
 ): Unsubscribe {
   const col = collection(firestore, 'classSchedule');
+
   return onSnapshot(col, (snap) => {
     const map: SchedulesMap = {};
+
     snap.docs.forEach((d) => {
       map[d.id] = {
         cancelled: [],
@@ -128,6 +191,7 @@ export function subscribeAllSchedules(
         ...(d.data() as Partial<ClassSchedule>),
       };
     });
+
     callback(map);
   });
 }
@@ -137,9 +201,15 @@ async function ensureScheduleDoc(
 ): Promise<DocumentReference> {
   const ref = doc(db, 'classSchedule', classId);
   const snap = await getDoc(ref);
+
   if (!snap.exists()) {
-    await setDoc(ref, { cancelled: [], extra: [], extraTimes: {} });
+    await setDoc(ref, {
+      cancelled: [],
+      extra: [],
+      extraTimes: {},
+    });
   }
+
   return ref;
 }
 
@@ -150,14 +220,22 @@ async function notifyEnrolled(
 ) {
   await Promise.all(
     (enrolledStudents || []).map((s) =>
-      addStudentNotification({ studentId: s.id, type: 'class', title, msg })
+      addStudentNotification({
+        studentId: s.id,
+        type: 'class',
+        title,
+        msg,
+      })
     )
   );
 }
 
 /**
- * Session time for a date: per-date override in extraTimes if present,
- * else the class's default weekly time. Works for scheduled AND extra sessions.
+ * Session time for a date:
+ * uses the per-date override in extraTimes if present,
+ * otherwise falls back to the class's default weekly time.
+ *
+ * Works for scheduled and extra sessions.
  */
 export function getSessionTime(
   cls: Pick<ClassDoc, 'time'> | null | undefined,
@@ -165,10 +243,17 @@ export function getSessionTime(
   dateStr: string
 ): string {
   const times = schedule?.extraTimes || {};
-  if (times[dateStr]) return times[dateStr];
+
+  if (times[dateStr]) {
+    return times[dateStr];
+  }
+
   return cls?.time || '';
 }
 
+/**
+ * Cancel a class on a specific date.
+ */
 export async function cancelClassDate(
   classId: string,
   dateStr: string,
@@ -176,18 +261,31 @@ export async function cancelClassDate(
   enrolledStudents: ClassStudent[]
 ) {
   const ref = await ensureScheduleDoc(classId);
-  // Keep any time override so it still applies if the class is restored later.
+
+  // Keep any time override so it still applies if the class
+  // is restored later.
   await updateDoc(ref, {
     cancelled: arrayUnion(dateStr),
     extra: arrayRemove(dateStr),
   });
+
   await notifyEnrolled(
     enrolledStudents,
     `Class cancelled — ${dateStr}`,
     `${className || 'Your class'} on ${dateStr} has been cancelled.`
   );
+
+  logActivity('class.cancel_date', {
+    entityType: 'class',
+    entityId: classId,
+    entityName: className,
+    summary: `Cancelled ${className || 'class'} on ${dateStr}`,
+  });
 }
 
+/**
+ * Restore a previously cancelled class date.
+ */
 export async function uncancelClassDate(
   classId: string,
   dateStr: string,
@@ -195,17 +293,30 @@ export async function uncancelClassDate(
   enrolledStudents: ClassStudent[]
 ) {
   const ref = await ensureScheduleDoc(classId);
-  await updateDoc(ref, { cancelled: arrayRemove(dateStr) });
+
+  await updateDoc(ref, {
+    cancelled: arrayRemove(dateStr),
+  });
+
   await notifyEnrolled(
     enrolledStudents,
     `Class restored — ${dateStr}`,
     `${className || 'Your class'} on ${dateStr} is back on as scheduled.`
   );
+
+  logActivity('class.restore_date', {
+    entityType: 'class',
+    entityId: classId,
+    entityName: className,
+    summary: `Reversed the cancellation of ${className || 'class'} on ${dateStr}`,
+  });
 }
 
 /**
- * Add an extra session on dateStr.
- * @param time optional HH:MM — stored in extraTimes; falls back to class.time when omitted
+ * Add an extra session on a date.
+ *
+ * `time` is optional. When supplied, it is stored in extraTimes
+ * and overrides the normal class time for that date.
  */
 export async function addExtraClassDate(
   classId: string,
@@ -215,19 +326,40 @@ export async function addExtraClassDate(
   time?: string
 ) {
   const ref = await ensureScheduleDoc(classId);
-  const payload: Record<string, unknown> = { extra: arrayUnion(dateStr) };
+
+  const payload: Record<string, unknown> = {
+    extra: arrayUnion(dateStr),
+  };
+
   if (time) {
     payload[`extraTimes.${dateStr}`] = time;
   }
+
   await updateDoc(ref, payload);
+
   const timeNote = time ? ` at ${time}` : '';
+
   await notifyEnrolled(
     enrolledStudents,
     `Extra class added — ${dateStr}`,
-    `An extra session of ${className || 'your class'} has been scheduled on ${dateStr}${timeNote}.`
+    `An extra session of ${
+      className || 'your class'
+    } has been scheduled on ${dateStr}${timeNote}.`
   );
+
+  logActivity('class.extra_add', {
+    entityType: 'class',
+    entityId: classId,
+    entityName: className,
+    summary: `Added an extra ${
+      className || 'class'
+    } session on ${dateStr}${timeNote}`,
+  });
 }
 
+/**
+ * Remove an extra session from a date.
+ */
 export async function removeExtraClassDate(
   classId: string,
   dateStr: string,
@@ -235,20 +367,34 @@ export async function removeExtraClassDate(
   enrolledStudents: ClassStudent[]
 ) {
   const ref = await ensureScheduleDoc(classId);
+
   await updateDoc(ref, {
     extra: arrayRemove(dateStr),
     [`extraTimes.${dateStr}`]: deleteField(),
   });
+
   await notifyEnrolled(
     enrolledStudents,
     `Extra class removed — ${dateStr}`,
-    `The extra session of ${className || 'your class'} on ${dateStr} has been removed.`
+    `The extra session of ${
+      className || 'your class'
+    } on ${dateStr} has been removed.`
   );
+
+  logActivity('class.extra_remove', {
+    entityType: 'class',
+    entityId: classId,
+    entityName: className,
+    summary: `Removed the extra ${
+      className || 'class'
+    } session on ${dateStr}`,
+  });
 }
 
 /**
- * Set (or clear) the time override for a session on dateStr —
- * works for default scheduled days and extra sessions alike.
+ * Set or clear the time override for a session on a date.
+ *
+ * This works for both normal scheduled days and extra sessions.
  */
 export async function setSessionTime(
   classId: string,
@@ -258,9 +404,11 @@ export async function setSessionTime(
   enrolledStudents?: ClassStudent[]
 ) {
   const ref = await ensureScheduleDoc(classId);
+
   await updateDoc(ref, {
     [`extraTimes.${dateStr}`]: time || deleteField(),
   });
+
   if (time && enrolledStudents) {
     await notifyEnrolled(
       enrolledStudents,
@@ -268,6 +416,15 @@ export async function setSessionTime(
       `${className || 'Your class'} on ${dateStr} is now at ${time}.`
     );
   }
+
+  logActivity('class.time_update', {
+    entityType: 'class',
+    entityId: classId,
+    entityName: className,
+    summary: time
+      ? `Updated ${className || 'class'} time on ${dateStr} to ${time}`
+      : `Cleared the time override for ${className || 'class'} on ${dateStr}`,
+  });
 }
 
 /** @deprecated alias — use setSessionTime */

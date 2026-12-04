@@ -1,5 +1,6 @@
+import { logActivity } from '@/lib/activityLog';
 import { db } from '@/lib/firebase';
-import { collection, doc, setDoc, onSnapshot } from 'firebase/firestore';
+import { collection, doc, setDoc, onSnapshot, type Firestore } from 'firebase/firestore';
 import { addStudentNotification } from '@/lib/studentNotificationsApi';
 
 // Attendance is stored one doc per class+date session, id = `${classId}__${date}`,
@@ -16,7 +17,10 @@ import { addStudentNotification } from '@/lib/studentNotificationsApi';
 // data set is small; this keeps every page's math (rates, session logs)
 // simple and consistent.
 
-export const attKey = (classId, date) => `${classId}__${date}`;
+export type StatusMap = Record<string, string>;
+export type AttendanceMap = Record<string, StatusMap>;
+
+export const attKey = (classId: string, date: string) => `${classId}__${date}`;
 
 /**
  * callback receives { [docId]: { [studentId]: status } }. Accepts an
@@ -28,11 +32,11 @@ export const attKey = (classId, date) => `${classId}__${date}`;
  * share — see PHASES.md Phase 8 notes for why, and what a tighter
  * data model would look like.
  */
-export function subscribeAllAttendance(callback, firestore = db) {
+export function subscribeAllAttendance(callback: (map: AttendanceMap) => void, firestore: Firestore = db) {
   return onSnapshot(collection(firestore, 'attendance'), (snap) => {
-    const map = {};
+    const map: AttendanceMap = {};
     snap.docs.forEach((d) => {
-      map[d.id] = d.data();
+      map[d.id] = d.data() as StatusMap;
     });
     callback(map);
   });
@@ -45,8 +49,13 @@ export function subscribeAllAttendance(callback, firestore = db) {
  * only needed for the notification text — pass it from wherever the class
  * list is already loaded.
  */
-export async function saveAttendanceSession(classId, date, statusMap, className) {
+export async function saveAttendanceSession(classId: string, date: string, statusMap: StatusMap, className?: string) {
   await setDoc(doc(db, 'attendance', attKey(classId, date)), statusMap);
+  const presentCount = Object.values(statusMap).filter((v) => v === 'present').length;
+  logActivity('attendance.save', {
+    entityType: 'attendance', entityId: attKey(classId, date), entityName: className,
+    summary: `Saved attendance for ${className || 'class'} on ${date} (${presentCount} present)`,
+  });
   await Promise.all(
     Object.entries(statusMap)
       .filter(([, status]) => status === 'present')
@@ -62,17 +71,17 @@ export async function saveAttendanceSession(classId, date, statusMap, className)
 }
 
 /** Toggles a student's mark between present and absent (unmarked). */
-export function nextAttStatus(current) {
+export function nextAttStatus(current: string | undefined) {
   return current === 'present' ? '' : 'present';
 }
 
-export const attLabel = (v) => (v === 'present' ? '✓ Present' : v === 'late' ? '⏰ Late' : '✗ Absent');
+export const attLabel = (v: string | undefined) => (v === 'present' ? '✓ Present' : v === 'late' ? '⏰ Late' : '✗ Absent');
 
-export const attColor = (r) =>
+export const attColor = (r: number | null | undefined) =>
   r === null || r === undefined ? 'var(--muted, #7a8aaa)' : r >= 80 ? '#22c55e' : r >= 60 ? '#f59e0b' : '#ef4444';
 
 /** Attendance rate (%) for one student in one class, or null if no sessions yet. */
-export function attRateFor(attendanceMap, studentId, classId) {
+export function attRateFor(attendanceMap: AttendanceMap, studentId: string, classId: string) {
   const sessions = Object.entries(attendanceMap).filter(([k]) => k.startsWith(classId + '__'));
   if (!sessions.length) return null;
   const present = sessions.filter(([, v]) => v[studentId] === 'present' || v[studentId] === 'late').length;
@@ -80,7 +89,7 @@ export function attRateFor(attendanceMap, studentId, classId) {
 }
 
 /** Overall attendance rate (%) for a student across all their classes. */
-export function studentAttRate(attendanceMap, studentId, classIds) {
+export function studentAttRate(attendanceMap: AttendanceMap, studentId: string, classIds: string[] | null | undefined) {
   let total = 0;
   let present = 0;
   (classIds || []).forEach((cid) => {
@@ -95,7 +104,7 @@ export function studentAttRate(attendanceMap, studentId, classIds) {
 }
 
 /** All session entries for one class, sorted most recent first: [{date, statusMap}] */
-export function sessionsForClass(attendanceMap, classId) {
+export function sessionsForClass(attendanceMap: AttendanceMap, classId: string) {
   return Object.entries(attendanceMap)
     .filter(([k]) => k.startsWith(classId + '__'))
     .map(([k, v]) => ({ date: k.split('__')[1], statusMap: v }))

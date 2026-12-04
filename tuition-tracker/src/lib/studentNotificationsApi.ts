@@ -1,38 +1,6 @@
 import { db } from '@/lib/firebase';
-import {
-  collection,
-  doc,
-  addDoc,
-  updateDoc,
-  onSnapshot,
-  query,
-  where,
-  type Firestore,
-  type Unsubscribe,
-} from 'firebase/firestore';
-
-export type StudentNotificationType =
-  | 'attendance'
-  | 'fee'
-  | 'class'
-  | 'general';
-
-export type StudentNotification = {
-  id: string;
-  studentId: string;
-  type: StudentNotificationType;
-  title: string;
-  msg: string;
-  time: string;
-  read: boolean;
-};
-
-export type AddStudentNotificationInput = {
-  studentId: string;
-  type: StudentNotificationType;
-  title: string;
-  msg: string;
-};
+import { collection, doc, addDoc, updateDoc, onSnapshot, query, where, writeBatch, type Firestore } from 'firebase/firestore';
+import type { StudentNotification } from '@/types';
 
 /**
  * Live subscription scoped to one student's own notifications (attendance
@@ -47,16 +15,10 @@ export function subscribeStudentNotifications(
   studentId: string,
   callback: (rows: StudentNotification[]) => void,
   firestore: Firestore = db
-): Unsubscribe {
-  const q = query(
-    collection(firestore, 'studentNotifications'),
-    where('studentId', '==', studentId)
-  );
+) {
+  const q = query(collection(firestore, 'studentNotifications'), where('studentId', '==', studentId));
   return onSnapshot(q, (snap) => {
-    const rows: StudentNotification[] = snap.docs.map((d) => ({
-      id: d.id,
-      ...(d.data() as Omit<StudentNotification, 'id'>),
-    }));
+    const rows = snap.docs.map((d) => ({ id: d.id, ...d.data() }) as StudentNotification);
     rows.sort((a, b) => (b.time || '').localeCompare(a.time || ''));
     callback(rows);
   });
@@ -73,7 +35,12 @@ export async function addStudentNotification({
   type,
   title,
   msg,
-}: AddStudentNotificationInput) {
+}: {
+  studentId: string;
+  type: StudentNotification['type'];
+  title: string;
+  msg: string;
+}) {
   return addDoc(collection(db, 'studentNotifications'), {
     studentId,
     type,
@@ -89,9 +56,20 @@ export async function addStudentNotification({
  * instance for the same reason as subscribeStudentNotifications above —
  * pass `studentDb` from the student portal.
  */
-export async function markStudentNotifRead(
-  id: string,
-  firestore: Firestore = db
-) {
+export async function markStudentNotifRead(id: string, firestore: Firestore = db) {
   return updateDoc(doc(firestore, 'studentNotifications', id), { read: true });
+}
+
+/** Marks several of the student's own notifications read/unread in one go. */
+export async function markStudentNotifsRead(ids: string[], read: boolean, firestore: Firestore = db) {
+  const batch = writeBatch(firestore);
+  ids.forEach((id) => batch.update(doc(firestore, 'studentNotifications', id), { read }));
+  return batch.commit();
+}
+
+/** Deletes some of the student's own notifications. */
+export async function deleteStudentNotifs(ids: string[], firestore: Firestore = db) {
+  const batch = writeBatch(firestore);
+  ids.forEach((id) => batch.delete(doc(firestore, 'studentNotifications', id)));
+  return batch.commit();
 }

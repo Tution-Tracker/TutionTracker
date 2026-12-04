@@ -61,7 +61,7 @@ export default function CalendarPage() {
       <div className="mb-5">
         <h1 className="text-xl font-bold text-foreground">Calendar</h1>
         <div className="text-sm text-muted mt-1">
-          Every class's schedule in one place — click a day to cancel a session or add an extra one.
+          Every class's schedule in one place. Click a day to cancel a session or add an extra one.
         </div>
       </div>
 
