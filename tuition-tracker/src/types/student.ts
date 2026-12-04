@@ -13,6 +13,7 @@ export type Student = {
   enrollDate: string;
   notes: string;
   billingStatus: BillingStatus;
+  passwordSetAt?: string | number;
 };
 
 // A student that hasn't been saved yet has no id.
