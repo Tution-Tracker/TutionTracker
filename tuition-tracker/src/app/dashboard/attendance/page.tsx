@@ -246,7 +246,7 @@ export default function AttendancePage() {
                       onClick={() => handleMarkAll('present')}
                       className="px-3 py-1.5 text-sm font-medium rounded-lg border border-border hover:bg-card2 transition"
                     >
-                      ✓✓ All Present
+                      ✓ All Present
                     </button>
                     <button
                       type="button"
@@ -259,7 +259,7 @@ export default function AttendancePage() {
                       type="button"
                       onClick={handleSave}
                       disabled={!dirty || saving}
-                      className="px-4 py-1.5 text-sm font-medium rounded-lg bg-primary text-primary-foreground hover:opacity-90 transition disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="btn btn-primary"
                     >
                       {saving ? 'Saving…' : 'Save'}
                     </button>
@@ -290,7 +290,7 @@ export default function AttendancePage() {
           {/* Students grid / list */}
           {filteredStudents.length === 0 ? (
             <div className="text-center py-16">
-              <div className="text-muted text-5xl mb-3">👥</div>
+              <div className="text-muted text-5xl mb-3"><i className="ti ti-users"></i></div>
               <p className="text-muted font-medium">No students found</p>
               <p className="text-sm text-muted mt-1">
                 {enrolled.length === 0
