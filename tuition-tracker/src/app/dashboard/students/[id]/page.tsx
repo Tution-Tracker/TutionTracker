@@ -18,6 +18,11 @@ import { subscribeFees, feeStatus, feeStatusColor } from '@/lib/feesApi';
 import { subscribeExams, EXAM_TYPES } from '@/lib/examsApi';
 import FeeBadge from '@/components/FeeBadge';
 import PaymentModal from '@/components/PaymentModal';
+import StatCard from '@/components/StatCard';
+import Detail from '@/components/Detail';
+import ConfirmDialog from '@/components/ConfirmDialog';
+import { useToast } from '@/context/ToastContext';
+import { useAuth } from '@/context/Authentication';
 import type { Student } from '@/types/student';
 
 function initials(name: string): string {
@@ -38,15 +43,6 @@ function fmtDate(dateStr: string): string {
     month: 'short',
     year: 'numeric',
   });
-}
-
-function Detail({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <div className="text-xs text-muted">{label}</div>
-      <div className="mt-0.5 text-sm">{value || '—'}</div>
-    </div>
-  );
 }
 
 // { "classId__2026-03-05": { studentId: 'present' } }
@@ -100,30 +96,10 @@ const STATUS_COLOR: Record<AttendanceStatus, string> = {
 
 const HISTORY_PREVIEW = 10;
 
-function StatCard({
-  label,
-  value,
-  sub,
-  color,
-}: {
-  label: string;
-  value: string;
-  sub: string;
-  color?: string;
-}) {
-  return (
-    <div className="card">
-      <div className="text-xs text-muted">{label}</div>
-      <div className="mt-1 text-2xl font-bold" style={color ? { color } : undefined}>
-        {value}
-      </div>
-      <div className="mt-0.5 text-xs text-muted">{sub}</div>
-    </div>
-  );
-}
-
 export default function StudentProfilePage() {
-  const { id } = useParams<{ id: string }>();
+    const { id } = useParams<{ id: string }>();
+  const { user } = useAuth();
+  const { toast } = useToast();
   const [students, setStudents] = useState<Student[]>([]);
   const [classes, setClasses] = useState<ClassDoc[]>([]);
   const [attendance, setAttendance] = useState<AttendanceMap>({});
@@ -131,21 +107,20 @@ export default function StudentProfilePage() {
   const [exams, setExams] = useState<ExamRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [editOpen, setEditOpen] = useState(false);
+  const [resetOpen, setResetOpen] = useState(false);
+  const [resetBusy, setResetBusy] = useState(false);
   const [payFee, setPayFee] = useState<FeeRecord | null>(null);
   const [showAllAttendance, setShowAllAttendance] = useState(false);
 
   useEffect(() => {
-    const u1 = subscribeStudents(
-      (list) => {
-        setStudents(list);
-        setLoading(false);
-      },
-      () => setLoading(false)
-    );
+      const u1 = subscribeStudents((list) => {
+      setStudents(list as Student[]);
+      setLoading(false);
+    });
     const u2 = subscribeClasses(setClasses);
     const u3 = subscribeAllAttendance(setAttendance);
-    const u4 = subscribeFees(setFees);
-    const u5 = subscribeExams(setExams);
+    const u4 = subscribeFees((list) => setFees(list as FeeRecord[]));
+    const u5 = subscribeExams((list) => setExams(list as ExamRecord[]));
     return () => {
       u1();
       u2();
@@ -155,7 +130,36 @@ export default function StudentProfilePage() {
     };
   }, []);
 
-  const student = students.find((s) => s.id === id);
+    const student = students.find((s) => s.id === id);
+
+  const passwordStatus = student?.passwordSetAt
+    ? `Set on ${new Date(student.passwordSetAt).toLocaleDateString('en-GB', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+      })}`
+    : 'Not set (signs in with NIC)';
+
+  async function handleResetPassword() {
+    if (!user) return;
+    setResetBusy(true);
+    try {
+      const token = await user.getIdToken();
+      const res = await fetch('/api/admin/reset-student-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ studentId: id }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Could not reset the password.');
+      toast('Password reset. The student can sign in with email + NIC.');
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'Could not reset the password', 'red');
+    } finally {
+      setResetBusy(false);
+      setResetOpen(false);
+    }
+  }
 
   const studentClasses = useMemo(
     () => classes.filter((c) => student?.classIds.includes(c.id)),
@@ -266,9 +270,19 @@ export default function StudentProfilePage() {
                 </p>
               </div>
             </div>
-            <button className="btn btn-outline" onClick={() => setEditOpen(true)}>
-              Edit
-            </button>
+            <div className="flex gap-2">
+              <button className="btn btn-outline" onClick={() => setEditOpen(true)}>
+                Edit
+              </button>
+              <button
+                className="btn btn-outline"
+                onClick={() => setResetOpen(true)}
+                disabled={resetBusy}
+              >
+              <i className="ti ti-key" />
+                Reset password
+              </button>
+            </div>
           </div>
 
           <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -309,6 +323,7 @@ export default function StudentProfilePage() {
                 label="Fees"
                 value={student.billingStatus === 'free' ? 'Free (no fees tracked)' : 'Normal'}
               />
+              <Detail label="Password" value={passwordStatus} />
             </div>
 
             {student.notes && (
@@ -518,6 +533,16 @@ export default function StudentProfilePage() {
             fee={payFee}
             studentName={student.name}
             className={payFee ? classNameById[payFee.classId] || 'Unknown' : ''}
+          />
+
+          <ConfirmDialog
+            open={resetOpen}
+            title="Reset password?"
+            message={`${student.name}'s password will be removed and they will be signed out everywhere. They can then sign in with their email and NIC and choose a new password.`}
+            confirmLabel="Reset"
+            busy={resetBusy}
+            onCancel={() => setResetOpen(false)}
+            onConfirm={handleResetPassword}
           />
 
           <StudentFormModal

@@ -28,6 +28,7 @@ type StudentFormModalProps = {
   student: Student | null;
   allStudents?: Student[];
   classes?: ClassDoc[];
+  defaultClassId?: string;
 };
 
 // Today's date as YYYY-MM-DD, in the user's own timezone.
@@ -63,6 +64,7 @@ export default function StudentFormModal({
   student,
   allStudents = [],
   classes = [],
+  defaultClassId,
 }: StudentFormModalProps) {
   const [form, setForm] = useState<FormState>(emptyForm());
   const [saving, setSaving] = useState(false);
@@ -90,9 +92,9 @@ export default function StudentFormModal({
         billingStatus: student.billingStatus || 'none',
       });
     } else {
-      setForm(emptyForm());
+      setForm({ ...emptyForm(), classIds: defaultClassId ? [defaultClassId] : [] });
     }
-  }, [open, student]);
+    }, [open, student, defaultClassId]);
 
   function handleChange(
     e: ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>
@@ -172,6 +174,9 @@ export default function StudentFormModal({
       setSaving(false);
     }
   }
+
+  const activeClasses = classes.filter((c) => !c.archived);
+  const availableClasses = activeClasses.filter((c) => !form.classIds.includes(c.id));
 
   return (
     <Modal open={open} onClose={onClose} title={student ? 'Edit student' : 'Enroll student'}>
@@ -266,53 +271,53 @@ export default function StudentFormModal({
 
       <div className="mt-3 form-group">
         <label className={labelClass}>Classes</label>
-        {classes.length === 0 ? (
+                {activeClasses.length === 0 ? (
           <p className="text-xs text-gray-500">
-            No classes yet. Create one on the Classes page first.
+            No active classes.
           </p>
+        ) : availableClasses.length > 0 ? (
+          <select
+            className={inputClass}
+            value=""
+            onChange={(e) => addClassId(e.target.value)}
+          >
+            <option value="">— Add a class —</option>
+            {availableClasses.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
         ) : (
-          <>
-            <select
-              className={inputClass}
-              value=""
-              onChange={(e) => addClassId(e.target.value)}
-            >
-              <option value="">— Add a class —</option>
-              {classes
-                .filter((c) => !form.classIds.includes(c.id))
-                .map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                    {c.archived ? ' (archived)' : ''}
-                  </option>
-                ))}
-            </select>
+          <p className="text-xs text-gray-500">
+            This student is already in every active class.
+          </p>
+        )}
 
-            {form.classIds.length > 0 && (
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                {form.classIds.map((id) => {
-                  const c = classes.find((x) => x.id === id);
-                  if (!c) return null;
-                  return (
-                    <span
-                      key={id}
-                      className="flex items-center gap-1 rounded-full bg-gray-100 px-2.5 py-1 text-xs"
-                    >
-                      {c.name}
-                      <button
-                        type="button"
-                        aria-label={`Remove ${c.name}`}
-                        className="text-gray-500 hover:text-black"
-                        onClick={() => removeClassId(id)}
-                      >
-                        ×
-                      </button>
-                    </span>
-                  );
-                })}
-              </div>
-            )}
-          </>
+        {form.classIds.length > 0 && (
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {form.classIds.map((id) => {
+              const c = classes.find((x) => x.id === id);
+              if (!c) return null;
+              return (
+                <span
+                  key={id}
+                  className="flex items-center gap-1 rounded-full bg-gray-100 px-2.5 py-1 text-xs"
+                >
+                  {c.name}
+                  {c.archived && <span className="text-gray-500">(archived)</span>}
+                  <button
+                    type="button"
+                    aria-label={`Remove ${c.name}`}
+                    className="text-gray-500 hover:text-black"
+                    onClick={() => removeClassId(id)}
+                  >
+                    ×
+                  </button>
+                </span>
+              );
+            })}
+          </div>
         )}
       </div>
 

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import StudentFormModal from '@/components/StudentFormModal';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import { subscribeStudents, deleteStudent } from '@/lib/studentsApi';
@@ -31,16 +32,10 @@ export default function StudentsPage() {
   const [search, setSearch] = useState('');
 
   useEffect(() => {
-    const unsubscribe = subscribeStudents(
-      (list) => {
-        setStudents(list);
-        setLoading(false);
-      },
-      () => {
-        setLoadError('Could not load students. Check the browser console.');
-        setLoading(false);
-      }
-    );
+      const unsubscribe = subscribeStudents((list) => {
+      setStudents(list as Student[]);
+      setLoading(false);
+    });
     return () => unsubscribe();
   }, []);
 
@@ -111,7 +106,8 @@ export default function StudentsPage() {
           className="btn btn-primary"
           onClick={openAdd}
         >
-          + Add student
+          <Image src="/general/add.png" alt="" width={16} height={16} />
+          Add student
         </button>
       </div>
 
@@ -143,7 +139,7 @@ export default function StudentsPage() {
               <tr>
                 <td colSpan={6} className="py-6 text-center text-sm text-gray-500">
                   {students.length === 0
-                    ? 'No students yet. Click "+ Add student" to enroll one.'
+                    ? 'No students yet. Click "Add student" to enroll one.'
                     : 'No students match your search.'}
                 </td>
               </tr>
