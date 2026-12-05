@@ -1,6 +1,5 @@
 'use client';
 
-// src/app/dashboard/classes/[id]/page.tsx
 // Class detail page — opened from the Classes list at /dashboard/classes/<classId>
 
 import { useEffect, useMemo, useState } from 'react';
