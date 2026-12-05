@@ -15,6 +15,9 @@ import { subscribeStudents, deleteStudent } from '@/lib/studentsApi';
 import type { Student } from '@/types/student';
 // Firestore function: live class list (used to show class names)
 import { subscribeClasses, type ClassDoc } from '@/lib/classesApi';
+import { subscribeFees, feeStatus } from '@/lib/feesApi';
+import FeeBadge from '@/components/FeeBadge';
+import type { FeeRecord } from '@/types';
 
 // Returns the first letters of the first two words of a name, e.g. "Nimal Perera" gives "NP" (or "?" if empty)
 function initials(name: string): string {
@@ -26,6 +29,33 @@ function initials(name: string): string {
       .join('')
       .toUpperCase() || '?'
   );
+}
+
+// The three choices of the "Fees" dropdown.
+type FeeFilter = 'all' | 'paid' | 'unpaid';
+
+// A short summary of one student's fee records:
+// how many records they have, and how many of those are still unpaid.
+type FeeSummary = { total: number; unpaid: number };
+
+// The "Fees" cell of one table row.
+// It picks what to show: Free, nothing yet, Unpaid (with a count), or Paid.
+function FeeCell({ student, summary }: { student: Student; summary?: FeeSummary }) {
+  if (student.billingStatus === 'free') {
+    return <span className="text-xs text-gray-500">Free</span>;
+  }
+  if (!summary || summary.total === 0) {
+    return <span className="text-xs text-gray-500">—</span>;
+  }
+  if (summary.unpaid > 0) {
+    return (
+      <div className="flex items-center gap-1.5">
+        <FeeBadge status="unpaid" />
+        <span className="text-xs text-gray-500">×{summary.unpaid}</span>
+      </div>
+    );
+  }
+  return <FeeBadge status="paid" />;
 }
 
 // The Students list page (/dashboard/students)
@@ -48,6 +78,9 @@ export default function StudentsPage() {
   const [loadError, setLoadError] = useState('');
   // Text typed in the search box
   const [search, setSearch] = useState('');
+  const [classFilter, setClassFilter] = useState('all'); // 'all' or a class id
+  const [feeFilter, setFeeFilter] = useState<FeeFilter>('all');
+  const [fees, setFees] = useState<FeeRecord[]>([]); // every fee record, for all students
 
   // Start a live listener for students when the page opens
   useEffect(() => {
@@ -61,9 +94,14 @@ export default function StudentsPage() {
   }, []);
 
   // Start a live listener for classes when the page opens
-  useEffect(() => {
+    useEffect(() => {
     const unsubscribe = subscribeClasses(setClasses);
-    // Cleanup: stop the classes listener when leaving the page
+    return () => unsubscribe();
+  }, []);
+
+  // Listen to fee records live, so the Fees column and filter stay up to date.
+  useEffect(() => {
+    const unsubscribe = subscribeFees(setFees);
     return () => unsubscribe();
   }, []);
 
@@ -77,24 +115,61 @@ export default function StudentsPage() {
   }, [classes]);
 
   // Students that match the search text (name, email, NIC or phone); everyone if the search is empty
-  const filtered = useMemo(() => {
-    // Search text without extra spaces, in lower case, so capital letters don't matter
-    const q = search.trim().toLowerCase();
-    if (!q) return students;
+  const activeClassFilter = classNameById[classFilter] ? classFilter : 'all';
 
-    return students.filter(
-      (s) =>
+  // Group the fee records by student:
+  const feeSummary = useMemo(() => {
+    const summary: Record<string, FeeSummary> = {};
+    fees.forEach((f) => {
+      if (!f.studentId) return;
+      if (!summary[f.studentId]) summary[f.studentId] = { total: 0, unpaid: 0 };
+      summary[f.studentId].total += 1;
+      if (feeStatus(f) === 'unpaid') summary[f.studentId].unpaid += 1;
+    });
+    return summary;
+  }, [fees]);
+
+  // The students that pass ALL three checks: search, class and fees.
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+
+    return students.filter((s) => {
+      // Search box: the text must appear in name, email, NIC or phone.
+      const matchesSearch =
+        !q ||
         s.name.toLowerCase().includes(q) ||
         (s.email || '').toLowerCase().includes(q) ||
         (s.nic || '').toLowerCase().includes(q) ||
-        (s.phone || '').includes(q)
-    );
-  }, [students, search]);
+        (s.phone || '').includes(q);
 
-  // Text under the title: "Loading…", or "x of y shown" while searching, or the total enrolled
+      // Class dropdown: the student must be in the chosen class.
+      const matchesClass = activeClassFilter === 'all' || s.classIds.includes(activeClassFilter);
+
+      // Fees dropdown. Free students and students with no fee records
+      // appear under neither "Paid" nor "Unpaid".
+      const summary = feeSummary[s.id];
+      const hasFees = s.billingStatus !== 'free' && !!summary && summary.total > 0;
+      let matchesFee = true;
+      if (feeFilter === 'unpaid') matchesFee = hasFees && summary.unpaid > 0;
+      if (feeFilter === 'paid') matchesFee = hasFees && summary.unpaid === 0;
+
+      return matchesSearch && matchesClass && matchesFee;
+    });
+  }, [students, search, activeClassFilter, feeFilter, feeSummary]);
+
+  // True when at least one of the three controls is narrowing the list.
+  const filtersActive = search.trim() !== '' || activeClassFilter !== 'all' || feeFilter !== 'all';
+
+  // Put all three controls back to "show everyone".
+  function clearFilters() {
+    setSearch('');
+    setClassFilter('all');
+    setFeeFilter('all');
+  }
+
   const countText = loading
     ? 'Loading…'
-    : search.trim()
+    : filtersActive
       ? `${filtered.length} of ${students.length} shown`
       : `${students.length} enrolled`;
 
@@ -146,14 +221,49 @@ export default function StudentsPage() {
       {/* Error message (only shows when there is one) */}
       {loadError && <p className="mb-3 text-sm text-red-600">{loadError}</p>}
 
-      {/* Search box */}
-      <div className="mb-3">
+      {/* Search box and the two dropdowns, side by side (they wrap on small screens) */}
+      <div className="mb-3 flex flex-wrap items-center gap-2">
         <input
-          className="w-full max-w-sm rounded-lg border border-gray-300 px-3 py-2 text-sm"
+          className="min-w-[200px] max-w-sm flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm"
           placeholder="Search name, phone, email, NIC…"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
+
+        {/* Class dropdown: "All classes" plus one option per class */}
+        <select
+          aria-label="Filter by class"
+          className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm"
+          value={activeClassFilter}
+          onChange={(e) => setClassFilter(e.target.value)}
+        >
+          <option value="all">All classes</option>
+          {classes.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+              {c.archived ? ' (archived)' : ''}
+            </option>
+          ))}
+        </select>
+
+        {/* Fees dropdown: everyone, only fully paid, or only students with unpaid fees */}
+        <select
+          aria-label="Filter by fees"
+          className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm"
+          value={feeFilter}
+          onChange={(e) => setFeeFilter(e.target.value as FeeFilter)}
+        >
+          <option value="all">All fees</option>
+          <option value="paid">Paid</option>
+          <option value="unpaid">Unpaid</option>
+        </select>
+
+        {/* Only shown while something is filtering the list */}
+        {filtersActive && (
+          <button className="btn btn-outline text-xs" onClick={clearFilters}>
+            Clear filters
+          </button>
+        )}
       </div>
 
       {/* Students table (scrolls sideways on small screens) */}
@@ -167,6 +277,7 @@ export default function StudentsPage() {
               <th className="px-3 py-2.5">NIC</th>
               <th className="px-3 py-2.5">Phone</th>
               <th className="px-3 py-2.5">Classes</th>
+              <th className="px-3 py-2.5">Fees</th>
               <th className="px-3 py-2.5">Actions</th>
             </tr>
           </thead>
@@ -174,10 +285,10 @@ export default function StudentsPage() {
             {/* Empty message, or one row per student */}
             {!loading && filtered.length === 0 ? (
               <tr>
-                <td colSpan={6} className="py-6 text-center text-sm text-gray-500">
+                <td colSpan={7} className="py-6 text-center text-sm text-gray-500">
                   {students.length === 0
                     ? 'No students yet. Click "Add student" to enroll one.'
-                    : 'No students match your search.'}
+                    : 'No students match your search or filters.'}
                 </td>
               </tr>
             ) : (
@@ -225,6 +336,9 @@ export default function StudentsPage() {
                     )}
                   </td>
                   {/* Edit and Delete buttons */}
+                  <td className="px-3 py-2.5">
+                    <FeeCell student={s} summary={feeSummary[s.id]} />
+                  </td>
                   <td className="px-3 py-2.5">
                     <div className="flex gap-1.5">
                       {/* Edit: opens the form with this student's data */}
