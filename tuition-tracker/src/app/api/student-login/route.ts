@@ -5,6 +5,7 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { adminDb, adminAuth, adminProjectId } from '@/lib/firebaseAdmin';
 import { getClientIp, isLimited, recordHit, resetKey } from '@/lib/rateLimit';
+import { verifyPassword } from '@/lib/passwords';
 
 const WINDOW_MS = 15 * 60 * 1000;
 const MAX_FAILS_PER_EMAIL = 5;
@@ -34,6 +35,7 @@ function serverError(logMessage: string, devDetail?: string): NextResponse {
 
 interface StudentLoginBody {
   email?: unknown;
+  password?: unknown;
   nic?: unknown;
 }
 
@@ -41,15 +43,20 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   let body: StudentLoginBody;
   try {
     body = (await request.json()) as StudentLoginBody;
-  } catch (e) {
+  } catch {
     return NextResponse.json({ error: 'Invalid request.' }, { status: 400 });
   }
 
   const email = String(body.email || '').trim().toLowerCase();
-  const nic = String(body.nic || '').trim().toUpperCase();
+  const secret =
+    typeof body.password === 'string'
+      ? body.password
+      : typeof body.nic === 'string'
+        ? body.nic
+        : '';
 
-  if (!email || !nic || email.length > 200 || nic.length > 40) {
-    return NextResponse.json({ error: 'Email and NIC are required.' }, { status: 400 });
+  if (!email || !secret || email.length > 200 || secret.length > 128) {
+    return NextResponse.json({ error: 'Email and password or NIC are required.' }, { status: 400 });
   }
 
   const ip = getClientIp(request);
@@ -87,10 +94,28 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return serverError(`Firestore read failed: ${msg}`, msg);
   }
 
-  const match = candidates.find((d) => {
-    const stored = String(d.data().nic || '').trim().toUpperCase();
-    return stored.length > 0 && safeEqual(stored, nic);
-  });
+  let match: FirebaseFirestore.QueryDocumentSnapshot | undefined;
+  let validCredential = false;
+  try {
+    for (const candidate of candidates) {
+      const studentNic = String(candidate.data().nic || '').trim().toUpperCase();
+      if (!studentNic) continue;
+
+      const credential = await adminDb.collection('studentCredentials').doc(candidate.id).get();
+      const hash = credential.data()?.hash;
+      const passwordIsSet = Boolean(hash || candidate.data().passwordSetAt);
+      validCredential = passwordIsSet
+        ? Boolean(hash) && await verifyPassword(secret, hash)
+        : safeEqual(studentNic, secret.trim().toUpperCase());
+      if (validCredential) {
+        match = candidate;
+        break;
+      }
+    }
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    return serverError(`Credential read failed: ${msg}`, msg);
+  }
 
   if (!match) {
     recordHit(emailKey, WINDOW_MS);

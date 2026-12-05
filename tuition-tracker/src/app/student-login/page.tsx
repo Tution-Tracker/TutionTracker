@@ -11,7 +11,7 @@ export default function StudentLogin() {
   const { login } = useStudentAuth();
 
   const [email, setEmail] = useState('');
-  const [nic, setNic] = useState('');
+  const [password, setPassword] = useState('');
   const [show, setShow] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -30,24 +30,22 @@ export default function StudentLogin() {
         },
         body: JSON.stringify({
           email,
-          nic,
+          password,
         }),
       });
 
       const data = await res.json();
 
       if (!res.ok) {
-        setError(data.error || 'Invalid email or NIC.');
+        setError(data.error || 'Invalid email or password/NIC.');
         return;
       }
 
       await login(data.customToken);
 
       router.replace('/student');
-    } catch (err) {
-      setError(
-        'Something went wrong check your connection and try again.'
-      );
+    } catch {
+      setError('Something went wrong. Check your connection and try again.');
     } finally {
       setBusy(false);
     }
@@ -130,19 +128,19 @@ export default function StudentLogin() {
             </div>
 
             <div className="formGroup">
-              <label htmlFor="student-nic">
-                NIC
+              <label htmlFor="student-password">
+                Password or NIC
               </label>
 
               <div className="relative">
                 <input
-                  id="student-nic"
-                  name="nic"
-                  placeholder="200012345678 / 951234567V"
+                  id="student-password"
+                  name="password"
+                  placeholder="Password (or NIC if you haven't set one)"
                   type={show ? 'text' : 'password'}
                   autoComplete="current-password"
-                  value={nic}
-                  onChange={(e) => setNic(e.target.value)}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
                   className="!pr-10"
                   required
                 />
@@ -151,7 +149,7 @@ export default function StudentLogin() {
                   type="button"
                   onClick={() => setShow((v) => !v)}
                   aria-label={
-                    show ? 'Hide NIC' : 'Show NIC'
+                    show ? 'Hide password or NIC' : 'Show password or NIC'
                   }
                   className="absolute right-2 top-1/2 -translate-y-1/2 text-muted hover:text-foreground p-1"
                 >

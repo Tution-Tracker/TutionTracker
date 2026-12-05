@@ -59,6 +59,11 @@ const NAV_SECTIONS = [
         icon: '/sidebar/fees.png',
         name: 'Fees',
       },
+      {
+        href: '/dashboard/reports',
+        icon: '/sidebar/report.png',
+        name: 'Reports',
+      },
     ],
   },
 ];

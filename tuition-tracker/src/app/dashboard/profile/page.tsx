@@ -17,6 +17,7 @@ import ActivityLogTab from '@/components/profile/ActivityLogTab';
 import DataExportTab from '@/components/profile/DataExportTab';
 import { logActivity } from '@/lib/activityLog';
 import type { AdminProfile, AdminProfileTextField, Place } from '@/types';
+import { checkPasswordRules, getPasswordRuleStatus } from '@/lib/passwordRules';
 
 type TabId = 'details' | 'places' | 'activity' | 'data' | 'security';
 type ToastFn = ReturnType<typeof useToast>['toast'];
@@ -410,6 +411,15 @@ function SecurityTab({ user, toast }: { user: User | null; toast: ToastFn }) {
   const [confirmPw, setConfirmPw] = useState('');
   const [pwBusy, setPwBusy] = useState(false);
   const [pwMsg, setPwMsg] = useState<StatusMsg>({ type: '', text: '' });
+  const passwordRules = getPasswordRuleStatus(newPw);
+  const passwordIsValid = Object.values(passwordRules).every(Boolean);
+  const passwordRequirements = [
+    { key: 'length', label: '8 to 128 characters' },
+    { key: 'uppercase', label: 'One capital letter (A-Z)' },
+    { key: 'lowercase', label: 'One lowercase letter (a-z)' },
+    { key: 'number', label: 'One number (0-9)' },
+    { key: 'symbol', label: 'One symbol (for example: ! or #)' },
+  ] as const;
 
   async function reauth(currentUser: User, password: string) {
     if (!currentUser.email) throw new Error('This account has no email address.');
@@ -449,7 +459,8 @@ function SecurityTab({ user, toast }: { user: User | null; toast: ToastFn }) {
     if (!user) return;
     setPwMsg({ type: '', text: '' });
     if (!curPw) return setPwMsg({ type: 'err', text: 'Enter your current password.' });
-    if (newPw.length < 8) return setPwMsg({ type: 'err', text: 'New password must be at least 8 characters.' });
+    const ruleError = checkPasswordRules(newPw);
+    if (ruleError) return setPwMsg({ type: 'err', text: ruleError });
     if (newPw === curPw) return setPwMsg({ type: 'err', text: 'New password must be different from the current one.' });
     if (newPw !== confirmPw) return setPwMsg({ type: 'err', text: 'New passwords do not match.' });
     setPwBusy(true);
@@ -497,18 +508,57 @@ function SecurityTab({ user, toast }: { user: User | null; toast: ToastFn }) {
       <form onSubmit={changePassword} className="card" noValidate>
         <div className="text-sm font-semibold text-white mb-3">Change password</div>
         <Field label="Current password">
-          <input type="password" value={curPw} onChange={(e) => setCurPw(e.target.value)} autoComplete="current-password" />
+          <input
+            type="password"
+            value={curPw}
+            onChange={(e) => {
+              setCurPw(e.target.value);
+              setPwMsg({ type: '', text: '' });
+            }}
+            autoComplete="current-password"
+          />
         </Field>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4">
-          <Field label="New password" hint="At least 8 characters.">
-            <input type="password" value={newPw} onChange={(e) => setNewPw(e.target.value)} autoComplete="new-password" />
+          <Field label="New password">
+            <input
+              type="password"
+              value={newPw}
+              onChange={(e) => {
+                setNewPw(e.target.value);
+                setPwMsg({ type: '', text: '' });
+              }}
+              autoComplete="new-password"
+            />
+            <ul className="mt-2 grid gap-1 text-xs" aria-live="polite">
+              {passwordRequirements.map(({ key, label }) => {
+                const valid = passwordRules[key];
+                return (
+                  <li
+                    key={key}
+                    className="flex items-center gap-1.5"
+                    style={{ color: valid ? 'var(--green)' : 'var(--muted-foreground)' }}
+                  >
+                    <i className={`ti ${valid ? 'ti-circle-check' : 'ti-circle'}`} aria-hidden="true" />
+                    <span>{label}</span>
+                  </li>
+                );
+              })}
+            </ul>
           </Field>
           <Field label="Confirm new password">
-            <input type="password" value={confirmPw} onChange={(e) => setConfirmPw(e.target.value)} autoComplete="new-password" />
+            <input
+              type="password"
+              value={confirmPw}
+              onChange={(e) => {
+                setConfirmPw(e.target.value);
+                setPwMsg({ type: '', text: '' });
+              }}
+              autoComplete="new-password"
+            />
           </Field>
         </div>
         <Message msg={pwMsg} />
-        <button type="submit" className="btn btn-primary" disabled={pwBusy}>
+        <button type="submit" className="btn btn-primary" disabled={pwBusy || !passwordIsValid}>
           {pwBusy ? 'Updating…' : 'Update password'}
         </button>
       </form>
