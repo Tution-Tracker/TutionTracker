@@ -1,10 +1,9 @@
 import crypto from 'crypto';
 
+export { checkPasswordRules } from '@/lib/passwordRules';
+
 const N = 16384;
 const KEYLEN = 64;
-
-export const PASSWORD_MIN = 8;
-export const PASSWORD_MAX = 128;
 
 function scrypt(password: string, salt: Buffer, keylen: number, options: crypto.ScryptOptions): Promise<Buffer> {
   return new Promise((resolve, reject) => {
@@ -31,12 +30,3 @@ export async function verifyPassword(password: string, stored: unknown): Promise
   }
 }
 
-export function checkPasswordRules(password: unknown, nic?: unknown): string | null {
-  if (typeof password !== 'string') return 'Enter a password.';
-  if (password.length < PASSWORD_MIN) return `Use at least ${PASSWORD_MIN} characters.`;
-  if (password.length > PASSWORD_MAX) return 'That password is too long.';
-  if (nic && password.trim().toUpperCase() === String(nic).trim().toUpperCase()) {
-    return "Your password can't be the same as your NIC.";
-  }
-  return null;
-}
