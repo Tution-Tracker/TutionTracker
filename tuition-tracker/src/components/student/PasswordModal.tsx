@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import Modal from '@/components/Modal';
 import { savePassword } from '@/lib/studentApi';
+import { checkPasswordRules, getPasswordRuleStatus } from '@/lib/passwordRules';
 import { useToast } from '@/context/ToastContext';
 
 interface PasswordModalProps {
@@ -19,6 +20,15 @@ export default function PasswordModal({ open, onClose, hasPassword }: PasswordMo
   const [show, setShow] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const passwordRules = getPasswordRuleStatus(next);
+  const passwordIsValid = Object.values(passwordRules).every(Boolean);
+  const requirements = [
+    { key: 'length', label: '8 to 128 characters' },
+    { key: 'uppercase', label: 'One capital letter (A-Z)' },
+    { key: 'lowercase', label: 'One lowercase letter (a-z)' },
+    { key: 'number', label: 'One number (0-9)' },
+    { key: 'symbol', label: 'One symbol (for example: ! or #)' },
+  ] as const;
 
   useEffect(() => {
     if (open) {
@@ -33,7 +43,8 @@ export default function PasswordModal({ open, onClose, hasPassword }: PasswordMo
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError('');
-    if (next.length < 8) return setError('Use at least 8 characters.');
+    const ruleError = checkPasswordRules(next);
+    if (ruleError) return setError(ruleError);
     if (next !== confirm) return setError("The two passwords don't match.");
     setBusy(true);
     try {
@@ -73,7 +84,10 @@ export default function PasswordModal({ open, onClose, hasPassword }: PasswordMo
               id="pw-current"
               type={type}
               value={current}
-              onChange={(e) => setCurrent(e.target.value)}
+              onChange={(e) => {
+                setCurrent(e.target.value);
+                setError('');
+              }}
               autoComplete="current-password"
               required
             />
@@ -85,11 +99,29 @@ export default function PasswordModal({ open, onClose, hasPassword }: PasswordMo
             id="pw-new"
             type={type}
             value={next}
-            onChange={(e) => setNext(e.target.value)}
+            onChange={(e) => {
+              setNext(e.target.value);
+              setError('');
+            }}
             autoComplete="new-password"
-            placeholder="At least 8 characters"
+            placeholder="Create a strong password"
             required
           />
+          <ul className="mt-2 grid gap-1 text-xs" aria-live="polite">
+            {requirements.map(({ key, label }) => {
+              const valid = passwordRules[key];
+              return (
+                <li
+                  key={key}
+                  className="flex items-center gap-1.5"
+                  style={{ color: valid ? 'var(--green)' : 'var(--muted-foreground)' }}
+                >
+                  <i className={`ti ${valid ? 'ti-circle-check' : 'ti-circle'}`} aria-hidden="true" />
+                  <span>{label}</span>
+                </li>
+              );
+            })}
+          </ul>
         </div>
         <div className="form-group mb-3">
           <label htmlFor="pw-confirm">Confirm new password</label>
@@ -97,7 +129,10 @@ export default function PasswordModal({ open, onClose, hasPassword }: PasswordMo
             id="pw-confirm"
             type={type}
             value={confirm}
-            onChange={(e) => setConfirm(e.target.value)}
+            onChange={(e) => {
+              setConfirm(e.target.value);
+              setError('');
+            }}
             autoComplete="new-password"
             required
           />
@@ -110,7 +145,7 @@ export default function PasswordModal({ open, onClose, hasPassword }: PasswordMo
           <button type="button" className="btn btn-outline" onClick={onClose}>
             {hasPassword ? 'Cancel' : 'Later'}
           </button>
-          <button type="submit" className="btn btn-primary" disabled={busy}>
+          <button type="submit" className="btn btn-primary" disabled={busy || !passwordIsValid}>
             {busy ? 'Saving…' : 'Save password'}
           </button>
         </div>
