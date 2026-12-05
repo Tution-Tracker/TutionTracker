@@ -303,7 +303,11 @@ export default function CalendarPage() {
                         ? 'border-violet-200 bg-violet-50/70 hover:bg-violet-100/70'
                         : hasPublicHoliday
                           ? 'border-orange-200 bg-orange-50/70 hover:bg-orange-100/70'
-                          : 'border-slate-200 bg-white/90 hover:bg-indigo-50/50'
+                          : i % 7 === 6
+                            ? 'border-pink-300 bg-gradient-to-br from-pink-200 via-rose-100 to-pink-200 hover:from-pink-300 hover:via-rose-200 hover:to-pink-300'
+                            : i % 7 === 5
+                              ? 'border-slate-400 bg-gradient-to-br from-slate-300 via-slate-200 to-gray-300 hover:from-slate-400 hover:via-slate-300 hover:to-gray-400'
+                              : 'border-slate-200 bg-white/90 hover:bg-indigo-50/50'
                   }`}
                 >
                   <div className="mb-2 flex items-center justify-between">
