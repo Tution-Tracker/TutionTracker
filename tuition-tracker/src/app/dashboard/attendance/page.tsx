@@ -130,7 +130,7 @@ export default function AttendancePage() {
       <div className="mb-5">
         <h1 className="text-xl font-bold text-foreground">Attendance</h1>
         <p className="text-sm text-muted mt-0.5">
-          Tap students who were present — everyone else is marked absent
+          Tap students who were present, everyone else is marked absent
         </p>
       </div>
       {!classId ? (
@@ -271,12 +271,12 @@ export default function AttendancePage() {
           {/* Archived / not scheduled banners */}
           {cls?.archived ? (
             <div className="bg-amber/10 border border-amber/25 rounded-lg px-4 py-3 mb-4 text-sm text-amber">
-              📦 This class is archived — attendance marking is frozen.
+              📦 This class is archived. Attendance marking is frozen.
             </div>
           ) : (
             !isScheduledToday && (
               <div className="bg-amber/10 border border-amber/25 rounded-lg px-4 py-3 mb-4 text-sm text-amber flex items-center justify-between flex-wrap gap-2">
-                <span>📅 No class is scheduled on {date} — add it to the calendar first to mark attendance.</span>
+                <span>📅 No class is scheduled on {date}. Add it to the calendar first to mark attendance.</span>
                 <button
                   type="button"
                   onClick={handleAddToCalendar}
