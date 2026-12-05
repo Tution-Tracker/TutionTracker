@@ -1,14 +1,13 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/context/Authentication';
 import { useAdminProfile } from '@/lib/useAdminProfile';
 
-// Notification functionality temporarily disabled
-// import { subscribeNotifications } from '@/lib/notificationsApi';
-// import NotificationsPanel from '@/components/NotificationsPanel';
+import { subscribeNotifications } from '@/lib/notificationsApi';
+import NotificationsPanel from '@/components/NotificationsPanel';
 
 const NAV_SECTIONS = [
   {
@@ -59,11 +58,6 @@ const NAV_SECTIONS = [
         icon: '/sidebar/fees.png',
         name: 'Fees',
       },
-      {
-        href: '/dashboard/reports',
-        icon: '/sidebar/report.png',
-        name: 'Reports',
-      },
     ],
   },
 ];
@@ -83,18 +77,16 @@ export default function Sidebar({
   const router = useRouter();
   const previousPathname = useRef(pathname);
 
-  /*
-   * Notification functionality temporarily disabled.
-   *
-   * const [notifications, setNotifications] = useState([]);
-   * const [notifOpen, setNotifOpen] = useState(false);
-   *
-   * useEffect(() => subscribeNotifications(setNotifications), []);
-   *
-   * const unreadCount = notifications.filter(
-   *   (n) => !n.read
-   * ).length;
-   */
+
+    const [notifications, setNotifications] = useState([]);
+    const [notifOpen, setNotifOpen] = useState(false);
+   
+    useEffect(() => subscribeNotifications(setNotifications), []);
+   
+    const unreadCount = notifications.filter(
+      (n) => !n.read
+    ).length;
+   
 
   // Get the first letter of the admin's name
   const adminInitial =
@@ -202,8 +194,7 @@ export default function Sidebar({
           Other
         </div>
 
-        {/*
-          Notification UI temporarily disabled.
+        {
 
           <button
             onClick={() => setNotifOpen(true)}
@@ -225,7 +216,7 @@ export default function Sidebar({
               </span>
             )}
           </button>
-        */}
+        }
       </nav>
 
       {/* User footer */}
@@ -272,15 +263,13 @@ export default function Sidebar({
         </button>
       </div>
 
-      {/*
-        Notification panel temporarily disabled.
-
+      {
         <NotificationsPanel
           open={notifOpen}
           onClose={() => setNotifOpen(false)}
           notifications={notifications}
         />
-      */}
+      }
     </div>
   );
 }

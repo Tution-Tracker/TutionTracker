@@ -9,7 +9,7 @@ import { todayStr } from '@/lib/dateUtils';
 import Modal from '@/components/Modal';
 import { useToast } from '@/context/ToastContext';
 
-const emptyForm = { name: '', classId: '', type: 'mcq', date: todayStr(), maxMarks: 100 };
+const emptyForm = { name: '', classId: '', type: 'mcq', date: todayStr(), maxMarks: '100' };
 
 export default function ExamsPage() {
   const { toast } = useToast();
