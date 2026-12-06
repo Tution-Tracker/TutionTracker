@@ -1,14 +1,8 @@
 'use client';
 
-// Class detail page — opened from the Classes list at /dashboard/classes/<classId>
-
-// React tools: state, side effects (useEffect) and saved calculations (useMemo)
 import { useEffect, useMemo, useState } from 'react';
-// Next.js tools: Link (page navigation), useParams (reads the URL), useRouter (changes page from code)
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-
-// Class functions from Firestore: live listeners, delete, and calendar date changes (plus types)
 import {
   subscribeClasses,
   subscribeAllSchedules,
@@ -20,9 +14,7 @@ import {
   type ClassDoc,
   type SchedulesMap,
 } from '@/lib/classesApi';
-// Student functions: live student list, add a student to a class, remove a student from a class
 import { subscribeStudents, enrollInClass, unenrollFromClass } from '@/lib/studentsApi';
-// Attendance functions: live listener, save, cycle the status, and list a class's past sessions (plus types)
 import {
   subscribeAllAttendance,
   saveAttendanceSession,
@@ -31,9 +23,7 @@ import {
   type AttendanceMap,
   type StatusMap,
 } from '@/lib/attendanceApi';
-// Fee functions: live listener, work out a fee's status, make sure a fee record exists
 import { subscribeFees, feeStatus, ensureFeeId } from '@/lib/feesApi';
-// Date helpers: day and month names, today's date, and class schedule calculations
 import {
   DAYS_FULL,
   MONTHS,
@@ -92,56 +82,31 @@ const pad2 = (n: number) => String(n).padStart(2, '0');
 
 // The main page component for one class
 export default function ClassDetailPage() {
-  // 1) Which class? The [id] folder name becomes a URL param.
   const { id } = useParams<{ id: string }>();
-  // Lets us change page from code (used after deleting the class)
   const router = useRouter();
-  // Function that shows a popup message
   const { toast } = useToast();
 
   // 2) Data from Firestore (live subscriptions)
-  // All classes (this class is picked out of the list below)
   const [classes, setClasses] = useState<ClassDoc[]>([]);
-  // All students (the ones in this class are filtered out below)
   const [students, setStudents] = useState<Student[]>([]);
-  // Cancelled and extra dates for every class, keyed by class id
   const [schedules, setSchedules] = useState<SchedulesMap>({});
-  // Saved attendance for all classes, keyed by classId__date
   const [attendanceMap, setAttendanceMap] = useState<AttendanceMap>({});
-  // All fee records
   const [fees, setFees] = useState<FeeRecord[]>([]);
 
   // 3) UI state
-  // Which tab is open
   const [tab, setTab] = useState<Tab>('students');
-
-  // Is the edit-class form open?
   const [editOpen, setEditOpen] = useState(false);
-  // Is the delete-class confirmation open?
   const [deleteConfirm, setDeleteConfirm] = useState(false);
-
-  // Is the new-student form open?
   const [newStudentOpen, setNewStudentOpen] = useState(false);
-  // Id of the student chosen in the "Add existing student" dropdown
   const [existingToAdd, setExistingToAdd] = useState('');
-  // Id of the student waiting for "Remove" confirmation (null = none)
   const [unenrollId, setUnenrollId] = useState<string | null>(null);
-
-  // Year and month shown in the calendar tab (start at the current month)
   const [calYear, setCalYear] = useState(new Date().getFullYear());
   const [calMonth, setCalMonth] = useState(new Date().getMonth());
-  // The clicked calendar date (null = popup closed)
   const [dateModal, setDateModal] = useState<DateModalState | null>(null);
-
-  // Date chosen on the attendance tab (starts as today)
   const [attDate, setAttDate] = useState(todayStr());
-  // Editable attendance (student id to status) before it is saved
   const [attLocal, setAttLocal] = useState<StatusMap>({});
-  // True when there are unsaved attendance changes
   const [attDirty, setAttDirty] = useState(false);
-  // True while attendance is being saved
   const [attSaving, setAttSaving] = useState(false);
-
   // The fee record being paid (null = payment popup closed)
   const [payFee, setPayFee] = useState<FeeRecord | null>(null);
   // The student who is paying

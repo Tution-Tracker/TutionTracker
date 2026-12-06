@@ -1,25 +1,18 @@
 'use client';
 
-// React tools: state, side effects (useEffect) and saved calculations (useMemo)
 import { useEffect, useMemo, useState } from 'react';
-// Next.js tools: Link (page navigation) and Image (optimised images)
 import Link from 'next/link';
 import Image from 'next/image';
-// Add / edit student form popup
 import StudentFormModal from '@/components/StudentFormModal';
-// Yes / No popup used before deleting
 import ConfirmDialog from '@/components/ConfirmDialog';
-// Firestore functions: live student list, and delete a student
 import { subscribeStudents, deleteStudent } from '@/lib/studentsApi';
-// Student type (used for type checking only)
 import type { Student } from '@/types/student';
-// Firestore function: live class list (used to show class names)
 import { subscribeClasses, type ClassDoc } from '@/lib/classesApi';
 import { subscribeFees, feeStatus } from '@/lib/feesApi';
 import FeeBadge from '@/components/FeeBadge';
 import type { FeeRecord } from '@/types';
 
-// Returns the first letters of the first two words of a name, e.g. "Nimal Perera" gives "NP" (or "?" if empty)
+// Returns the first letters of the first two words of a name.
 function initials(name: string): string {
   return (
     name
