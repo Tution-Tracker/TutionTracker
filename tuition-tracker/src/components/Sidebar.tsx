@@ -8,6 +8,7 @@ import { useAdminProfile } from '@/lib/useAdminProfile';
 
 import { subscribeNotifications } from '@/lib/notificationsApi';
 import NotificationsPanel from '@/components/NotificationsPanel';
+import ConfirmDialog from '@/components/ConfirmDialog';
 
 const NAV_SECTIONS = [
   {
@@ -58,6 +59,11 @@ const NAV_SECTIONS = [
         icon: '/sidebar/fees.png',
         name: 'Fees',
       },
+      {
+        href: '/dashboard/reports',
+        icon: '/sidebar/report.png',
+        name: 'Reports',
+      },
     ],
   },
 ];
@@ -76,6 +82,8 @@ export default function Sidebar({
   const { profile } = useAdminProfile();
   const router = useRouter();
   const previousPathname = useRef(pathname);
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
+  const [logoutBusy, setLogoutBusy] = useState(false);
 
 
     const [notifications, setNotifications] = useState([]);
@@ -104,13 +112,20 @@ export default function Sidebar({
   }, [pathname, onClose]);
 
   async function handleLogout() {
-    await logout();
-    router.replace('/login');
+    setLogoutBusy(true);
+    try {
+      await logout();
+      setLogoutConfirmOpen(false);
+      router.replace('/login');
+    } finally {
+      setLogoutBusy(false);
+    }
   }
 
   return (
-    <div
-      className={`
+    <>
+      <div
+        className={`
         w-[230px] h-[100dvh] overflow-y-auto
         bg-nav border-r border-navBorder flex flex-col
         fixed left-0 top-0 z-50
@@ -118,7 +133,7 @@ export default function Sidebar({
         ${open ? 'translate-x-0' : '-translate-x-full'}
         md:sticky md:top-0 md:translate-x-0 md:shrink-0
       `}
-    >
+      >
       {/* Header */}
       <div className="px-4 py-4 border-b border-navBorder flex items-center justify-between font-bold text-foreground text-[15px]">
         <div className="flex items-center gap-2">
@@ -254,7 +269,7 @@ export default function Sidebar({
 
         {/* Logout */}
         <button
-          onClick={handleLogout}
+          onClick={() => setLogoutConfirmOpen(true)}
           title="Logout"
           aria-label="Logout"
           className="ml-auto text-muted hover:text-red text-lg"
@@ -270,6 +285,18 @@ export default function Sidebar({
           notifications={notifications}
         />
       }
-    </div>
+      </div>
+
+      <ConfirmDialog
+        open={logoutConfirmOpen}
+        title="Sign out?"
+        message="Are you sure you want to sign out of your account?"
+        confirmLabel="Yes, sign out"
+        busy={logoutBusy}
+        busyLabel="Signing out…"
+        onCancel={() => setLogoutConfirmOpen(false)}
+        onConfirm={handleLogout}
+      />
+    </>
   );
 }
