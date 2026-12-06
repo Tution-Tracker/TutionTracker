@@ -325,7 +325,7 @@ export default function FeesPage() {
 
             {freeStudents.length > 0 && (
               <div className="text-xs text-muted mb-2.5 no-print">
-                {freeStudents.length} student{freeStudents.length === 1 ? '' : 's'} marked Free —
+                {freeStudents.length} student{freeStudents.length === 1 ? '' : 's'} marked Free,
                 excluded from all totals above.
               </div>
             )}
