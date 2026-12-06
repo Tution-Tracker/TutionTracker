@@ -139,7 +139,8 @@ export default function CalendarPage() {
   const activeClasses = useMemo(() => classes.filter((c) => !c.archived), [classes]);
   const monthTheme = MONTH_THEMES[calMonth];
 
-  const firstDay = new Date(calYear, calMonth, 1).getDay();
+  // Convert JS Sunday-first index (0) to a Monday-first calendar offset.
+  const firstDay = (new Date(calYear, calMonth, 1).getDay() + 6) % 7;
   const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
   const cells: Array<{ d: number; ds: string } | null> = [];
   for (let i = 0; i < firstDay; i++) cells.push(null);
@@ -248,7 +249,7 @@ export default function CalendarPage() {
             <span className="h-2.5 w-2.5 rounded-full bg-rose-500" /> Cancelled
           </span>
           <span className="inline-flex items-center gap-2 text-xs font-medium text-slate-600">
-            <span className="h-2.5 w-2.5 rounded-full bg-amber-500" /> Extra
+            <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-amber-500" style={{ backgroundColor: "#f59e0b" }} /> Extra
           </span>
           <span className="inline-flex items-center gap-2 text-xs font-medium text-slate-600">
             <span className="h-2.5 w-2.5 rounded-full bg-violet-500" /> Poya
@@ -266,7 +267,7 @@ export default function CalendarPage() {
 
         <div className="p-2 sm:p-5">
           <div className="mb-2 grid grid-cols-7 gap-1 sm:gap-2">
-            {['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map((day, index) => (
+            {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map((day) => (
               <div key={day} className="py-2 text-center text-[10px] font-bold uppercase tracking-wider text-slate-400 sm:text-xs">
                 <span className="hidden sm:inline">{day}</span>
                 <span className="sm:hidden">{day.slice(0, 3)}</span>
@@ -302,7 +303,11 @@ export default function CalendarPage() {
                         ? 'border-violet-200 bg-violet-50/70 hover:bg-violet-100/70'
                         : hasPublicHoliday
                           ? 'border-orange-200 bg-orange-50/70 hover:bg-orange-100/70'
-                          : 'border-slate-200 bg-white/90 hover:bg-indigo-50/50'
+                          : i % 7 === 6
+                            ? 'border-pink-300 bg-gradient-to-br from-pink-200 via-rose-100 to-pink-200 hover:from-pink-300 hover:via-rose-200 hover:to-pink-300'
+                            : i % 7 === 5
+                              ? 'border-slate-400 bg-gradient-to-br from-slate-300 via-slate-200 to-gray-300 hover:from-slate-400 hover:via-slate-300 hover:to-gray-400'
+                              : 'border-slate-200 bg-white/90 hover:bg-indigo-50/50'
                   }`}
                 >
                   <div className="mb-2 flex items-center justify-between">

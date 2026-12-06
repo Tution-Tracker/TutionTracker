@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { subscribeClasses, subscribeAllSchedules } from '@/lib/classesApi';
 import { subscribeStudents } from '@/lib/studentsApi';
 import { subscribeFees, feeStatus, ensureFeesForMonth } from '@/lib/feesApi';
@@ -77,6 +78,8 @@ export default function DashboardPage() {
   const [schedules, setSchedules] = useState<Record<string, any>>({});
   const [fees, setFees] = useState<Fee[]>([]);
   const [heroImageIndex, setHeroImageIndex] = useState(0);
+  const [activeOverviewCard, setActiveOverviewCard] = useState<number | null>(null);
+  const router = useRouter();
   const [selectedScheduleDate, setSelectedScheduleDate] = useState<string | null>(null);
   const [calendarMonth, setCalendarMonth] = useState(() => {
     const now = new Date();
@@ -272,6 +275,28 @@ export default function DashboardPage() {
 
         {/* Overview cards */}
         <section className="mb-6">
+          <style>{`
+            @keyframes overview-card-pack-motion {
+              0% { transform: perspective(1100px) translateZ(0) rotateY(0deg) translateX(0); }
+              25% { transform: perspective(1100px) translateZ(34px) rotateY(9deg) translateX(10px); }
+              50% { transform: perspective(1100px) translateZ(48px) rotateY(-9deg) translateX(-10px); }
+              75% { transform: perspective(1100px) translateZ(22px) rotateY(5deg) translateX(5px); }
+              100% { transform: perspective(1100px) translateZ(0) rotateY(0deg) translateX(0); }
+            }
+            @keyframes overview-card-selected-sequence {
+              0% { transform: perspective(1100px) translateZ(0) rotateY(0deg) translateX(0) scale(1); }
+              18% { transform: perspective(1100px) translateZ(34px) rotateY(9deg) translateX(10px) scale(1); }
+              36% { transform: perspective(1100px) translateZ(48px) rotateY(-9deg) translateX(-10px) scale(1); }
+              52% { transform: perspective(1100px) translateZ(0) rotateY(0deg) translateX(0) scale(1); }
+              78% { transform: perspective(1100px) translateZ(90px) scale(1.12); }
+              100% { transform: perspective(1100px) translateZ(150px) scale(1.16); }
+            }
+            .overview-card-pack-motion { animation: overview-card-pack-motion 700ms cubic-bezier(.2,.8,.2,1) both; transform-style: preserve-3d; }
+            .overview-card-open { animation: overview-card-selected-sequence 1250ms cubic-bezier(.2,.8,.2,1) both; transform-style: preserve-3d; position: relative; z-index: 10; }
+            @media (prefers-reduced-motion: reduce) {
+              .overview-card-pack-motion, .overview-card-open { animation: none; }
+            }
+          `}</style>
           <div className="mb-3 flex items-end justify-between">
             <div>
               <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-sky-700">At a glance</p>
@@ -281,7 +306,12 @@ export default function DashboardPage() {
           </div>
 
           <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 xl:grid-cols-4">
-            <Link href="/dashboard/classes" className="block group relative overflow-hidden rounded-2xl border border-indigo-200 bg-gradient-to-br from-[#f0edff] to-[#ffffff] p-4 shadow-[0_8px_24px_rgba(15,23,42,0.06)] transition duration-300 hover:-translate-y-1 hover:border-indigo-300/35">
+            <Link href="/dashboard/classes" className={`block group relative overflow-hidden rounded-2xl border border-indigo-200 bg-gradient-to-br from-[#f0edff] to-[#ffffff] p-4 shadow-[0_8px_24px_rgba(15,23,42,0.06)] transition duration-300 hover:-translate-y-1 hover:border-indigo-300/35 ${activeOverviewCard === 0 ? "overview-card-open" : activeOverviewCard !== null ? "overview-card-pack-motion" : ""}`} onClick={(event) => {
+                event.preventDefault();
+                if (activeOverviewCard !== null) return;
+                setActiveOverviewCard(0);
+                window.setTimeout(() => router.push('/dashboard/classes'), 1350);
+              }}>
               <div className="absolute -right-5 -top-7 h-24 w-24 rounded-full bg-indigo-100/80 blur-2xl transition group-hover:bg-indigo-200/70" />
               <div className="relative flex items-start justify-between">
                 <div>
@@ -293,7 +323,12 @@ export default function DashboardPage() {
               </div>
             </Link>
 
-            <Link href="/dashboard/students" className="block group relative overflow-hidden rounded-2xl border border-sky-200 bg-gradient-to-br from-[#e8f6ff] to-[#ffffff] p-4 shadow-[0_8px_24px_rgba(15,23,42,0.06)] transition duration-300 hover:-translate-y-1 hover:border-cyan-300/35">
+            <Link href="/dashboard/students" className={`block group relative overflow-hidden rounded-2xl border border-sky-200 bg-gradient-to-br from-[#e8f6ff] to-[#ffffff] p-4 shadow-[0_8px_24px_rgba(15,23,42,0.06)] transition duration-300 hover:-translate-y-1 hover:border-cyan-300/35 ${activeOverviewCard === 1 ? "overview-card-open" : activeOverviewCard !== null ? "overview-card-pack-motion" : ""}`} onClick={(event) => {
+                event.preventDefault();
+                if (activeOverviewCard !== null) return;
+                setActiveOverviewCard(1);
+                window.setTimeout(() => router.push('/dashboard/students'), 1350);
+              }}>
               <div className="absolute -right-5 -top-7 h-24 w-24 rounded-full bg-sky-100/80 blur-2xl" />
               <div className="relative flex items-start justify-between">
                 <div>
@@ -305,7 +340,12 @@ export default function DashboardPage() {
               </div>
             </Link>
 
-            <Link href="/dashboard/fees" className="block group relative overflow-hidden rounded-2xl border border-rose-200 bg-gradient-to-br from-[#fff0f2] to-[#ffffff] p-4 shadow-[0_8px_24px_rgba(15,23,42,0.06)] transition duration-300 hover:-translate-y-1 hover:border-rose-300/35">
+            <Link href="/dashboard/fees" className={`block group relative overflow-hidden rounded-2xl border border-rose-200 bg-gradient-to-br from-[#fff0f2] to-[#ffffff] p-4 shadow-[0_8px_24px_rgba(15,23,42,0.06)] transition duration-300 hover:-translate-y-1 hover:border-rose-300/35 ${activeOverviewCard === 2 ? "overview-card-open" : activeOverviewCard !== null ? "overview-card-pack-motion" : ""}`} onClick={(event) => {
+                event.preventDefault();
+                if (activeOverviewCard !== null) return;
+                setActiveOverviewCard(2);
+                window.setTimeout(() => router.push('/dashboard/fees'), 1350);
+              }}>
               <div className="absolute -right-5 -top-7 h-24 w-24 rounded-full bg-rose-100/80 blur-2xl" />
               <div className="relative flex items-start justify-between">
                 <div>
@@ -317,7 +357,12 @@ export default function DashboardPage() {
               </div>
             </Link>
 
-            <Link href="/dashboard/fees" className="block group relative overflow-hidden rounded-2xl border border-emerald-200 bg-gradient-to-br from-[#e6fbf3] to-[#ffffff] p-4 shadow-[0_8px_24px_rgba(15,23,42,0.06)] transition duration-300 hover:-translate-y-1 hover:border-emerald-300/35">
+            <Link href="/dashboard/fees" className={`block group relative overflow-hidden rounded-2xl border border-emerald-200 bg-gradient-to-br from-[#e6fbf3] to-[#ffffff] p-4 shadow-[0_8px_24px_rgba(15,23,42,0.06)] transition duration-300 hover:-translate-y-1 hover:border-emerald-300/35 ${activeOverviewCard === 3 ? "overview-card-open" : activeOverviewCard !== null ? "overview-card-pack-motion" : ""}`} onClick={(event) => {
+                event.preventDefault();
+                if (activeOverviewCard !== null) return;
+                setActiveOverviewCard(3);
+                window.setTimeout(() => router.push('/dashboard/fees'), 1350);
+              }}>
               <div className="absolute -right-5 -top-7 h-24 w-24 rounded-full bg-emerald-100/80 blur-2xl" />
               <div className="relative flex items-start justify-between">
                 <div>
