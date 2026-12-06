@@ -1,4 +1,4 @@
-tsx_code = """'use client';
+'use client';
 
 import { useEffect, useMemo, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
@@ -334,9 +334,5 @@ export default function ExamDetailPage() {
     </div>
   );
 }
-"""
-
-with open("page.tsx", "w", encoding="utf-8") as f:
-    f.write(tsx_code)
 
 print("Saved page.tsx successfully.")
