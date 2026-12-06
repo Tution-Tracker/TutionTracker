@@ -34,12 +34,10 @@ function initials(name: string): string {
 // The three choices of the "Fees" dropdown.
 type FeeFilter = 'all' | 'paid' | 'unpaid';
 
-// A short summary of one student's fee records:
 // how many records they have, and how many of those are still unpaid.
 type FeeSummary = { total: number; unpaid: number };
 
-// The "Fees" cell of one table row.
-// It picks what to show: Free, nothing yet, Unpaid (with a count), or Paid.
+// The "Fees" cell of one table row. Free, nothing yet, Unpaid (with a count), or Paid.
 function FeeCell({ student, summary }: { student: Student; summary?: FeeSummary }) {
   if (student.billingStatus === 'free') {
     return <span className="text-xs text-gray-500">Free</span>;
@@ -60,21 +58,13 @@ function FeeCell({ student, summary }: { student: Student; summary?: FeeSummary 
 
 // The Students list page (/dashboard/students)
 export default function StudentsPage() {
-  // Is the add/edit form open?
   const [modalOpen, setModalOpen] = useState(false);
-  // Student being edited (null = adding a new student)
   const [editingStudent, setEditingStudent] = useState<Student | null>(null);
-  // Student waiting for delete confirmation (null = none)
   const [deleteTarget, setDeleteTarget] = useState<Student | null>(null);
-  // True while the delete is running
   const [deleting, setDeleting] = useState(false);
-  // All students from Firestore
   const [students, setStudents] = useState<Student[]>([]);
-  // All classes (used to show class names)
   const [classes, setClasses] = useState<ClassDoc[]>([]);
-  // True until the first student list arrives
   const [loading, setLoading] = useState(true);
-  // Error message to show (empty text = no error)
   const [loadError, setLoadError] = useState('');
   // Text typed in the search box
   const [search, setSearch] = useState('');
@@ -266,26 +256,27 @@ export default function StudentsPage() {
         )}
       </div>
 
-      {/* Students table (scrolls sideways on small screens) */}
+      {/* Students table */}
       <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white">
         <table className="w-full border-collapse">
           {/* Column headings */}
           <thead>
             <tr className="border-b border-gray-200 text-left text-xs uppercase tracking-wide text-gray-500">
               <th className="px-3 py-2.5">Student</th>
-              <th className="px-3 py-2.5">Email</th>
+              <th className="px-3 py-2.5">Contact</th>
               <th className="px-3 py-2.5">NIC</th>
-              <th className="px-3 py-2.5">Phone</th>
-              <th className="px-3 py-2.5">Classes</th>
+              <th className="min-w-[170px] px-3 py-2.5">Classes</th>
               <th className="px-3 py-2.5">Fees</th>
-              <th className="px-3 py-2.5">Actions</th>
+              <th className="sticky right-0 whitespace-nowrap border-l border-gray-200 bg-white px-3 py-2.5">
+                Actions
+              </th>
             </tr>
           </thead>
           <tbody>
             {/* Empty message, or one row per student */}
             {!loading && filtered.length === 0 ? (
               <tr>
-                <td colSpan={7} className="py-6 text-center text-sm text-gray-500">
+                <td colSpan={6} className="py-6 text-center text-sm text-gray-500">
                   {students.length === 0
                     ? 'No students yet. Click "Add student" to enroll one.'
                     : 'No students match your search or filters.'}
@@ -315,9 +306,13 @@ export default function StudentsPage() {
                     </div>
                   </td>
                   {/* Email, NIC and phone (a dash if missing) */}
-                  <td className="px-3 py-2.5 text-xs text-gray-600">{s.email || '—'}</td>
+                  <td className="px-3 py-2.5 text-xs text-gray-600">
+                    <div className="max-w-[170px] truncate" title={s.email}>
+                      {s.email || '—'}
+                    </div>
+                    <div className="mt-0.5 text-gray-500">{s.phone || '—'}</div>
+                  </td>
                   <td className="px-3 py-2.5 text-xs text-gray-600">{s.nic || '—'}</td>
-                  <td className="px-3 py-2.5 text-xs text-gray-600">{s.phone || '—'}</td>
                   {/* Classes cell: a badge for each class the student is in (a dash if none) */}
                   <td className="px-3 py-2.5 text-xs text-gray-600">
                     {s.classIds.length > 0 ? (
@@ -339,7 +334,7 @@ export default function StudentsPage() {
                   <td className="px-3 py-2.5">
                     <FeeCell student={s} summary={feeSummary[s.id]} />
                   </td>
-                  <td className="px-3 py-2.5">
+                  <td className="sticky right-0 whitespace-nowrap border-l border-border/60 bg-white px-3 py-2.5">
                     <div className="flex gap-1.5">
                       {/* Edit: opens the form with this student's data */}
                       <button

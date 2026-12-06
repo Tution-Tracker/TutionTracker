@@ -1,15 +1,8 @@
 'use client';
-// Classes list page (/dashboard/classes).
-// Shows every class as a card, with search, day and status filters,
-// and buttons to add, edit, delete and archive classes.
-// "use client" above means this page runs in the browser (needed for state and effects).
 
-// React tools: state, side effects, memoised values, DOM reference, and the ReactNode type
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-// Next.js tools: Link for page navigation, Image for optimised images
 import Link from 'next/link';
 import Image from 'next/image';
-// Firestore helpers and types for classes and schedules
 import {
   subscribeClasses,
   subscribeAllSchedules,
@@ -19,18 +12,12 @@ import {
   type ClassStudent,
   type SchedulesMap,
 } from '@/lib/classesApi';
-// Live student list from Firestore (used to count students per class)
 import { subscribeStudents } from '@/lib/studentsApi';
-// Works out the scheduled dates of a class for a given month
 import { getClassDefaultDates } from '@/lib/dateUtils';
-// Add/edit form popup, and the list of day names for the day filter
 import ClassFormModal, { DAY_OPTIONS } from '@/components/ClassFormModal';
-// Yes/No popup used before deleting
 import ConfirmDialog from '@/components/ConfirmDialog';
-// Small popup messages (success / error)
 import { useToast } from '@/context/ToastContext';
 
-// Small helper component: shows a small icon followed by some text.
 // Used for the day, time, venue, fee and count lines on each card.
 function IconText({
   src,
@@ -56,23 +43,15 @@ function IconText({
 type StatusFilter = 'active' | 'archived' | 'all';
 
 export default function ClassesPage() {
-  // Function to show popup messages
   const { toast } = useToast();
-  // Data from Firestore
   const [classes, setClasses] = useState<ClassDoc[]>([]);
   const [students, setStudents] = useState<ClassStudent[]>([]);
   const [schedules, setSchedules] = useState<SchedulesMap>({});
-  // Filter values chosen by the user (search text, day, active/archived)
   const [search, setSearch] = useState('');
   const [dayFilter, setDayFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('active');
-  // Mobile only: true when the search box is stretched to full width
   const [searchExpanded, setSearchExpanded] = useState(false);
-  // Reference to the filter bar, used to detect clicks outside it
   const searchBarRef = useRef<HTMLDivElement | null>(null);
-
-  // Popup state: is the form open, which class is being edited (null = new class),
-  // and which class is waiting for delete confirmation
   const [modalOpen, setModalOpen] = useState(false);
   const [editingClass, setEditingClass] = useState<ClassDoc | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
