@@ -115,7 +115,12 @@ export default function NotificationsPanel({
         {/* Header with unread badge */}
         <div className="px-4 pt-4 pb-3.5 border-b border-border flex items-center justify-between">
           <div className="text-[15px] font-bold text-white flex items-center gap-2">
-            🔔 Notifications
+            <img
+              src="/sidebar/bell.png"
+              alt="Notifications"
+              className="w-5 h-5"
+            />
+            Notifications
             {notifications.some((n) => !n.read) && (
               <span className="bg-red text-white text-[13px] font-bold px-1.5 py-0.5 rounded-full">
                 {notifications.filter((n) => !n.read).length}
@@ -145,19 +150,44 @@ export default function NotificationsPanel({
         {/* Bulk action toolbar */}
         <div className="flex gap-1.5 px-3 py-2.5 border-b border-border flex-wrap">
           <button className="btn btn-outline btn-sm text-xs px-2 py-1" onClick={() => selectAll(true)}>
-            ✓ Select all
+            <img
+              src="/sidebar/select.png"
+              alt="Select all"
+              className="w-4 h-4"
+            />
+            Select all
           </button>
           <button className="btn btn-outline btn-sm text-xs px-2 py-1" onClick={() => selectAll(false)}>
-            ✕ Deselect
+            <img
+              src="/sidebar/deselect.png"
+              alt="Deselect all"
+              className="w-4 h-4"
+            />
+            Deselect
           </button>
           <button className="btn btn-outline btn-sm text-xs px-2 py-1" onClick={() => markSelected(true)}>
-            👁 Read
+            <img
+              src="/sidebar/read.png"
+              alt="Mark as read"
+              className="w-4 h-4"
+            />
+            Read
           </button>
           <button className="btn btn-outline btn-sm text-xs px-2 py-1" onClick={() => markSelected(false)}>
-            🚫 Unread
+            <img
+              src="/sidebar/unread.png"
+              alt="Mark as unread"
+              className="w-4 h-4"
+            />
+            Unread
           </button>
           <button className="btn btn-danger text-xs px-2 py-1" onClick={deleteSelected}>
-            🗑 Delete
+            <img
+              src="/sidebar/delete.png"
+              alt="Delete"
+              className="w-4 h-4"
+            />
+            Delete
           </button>
         </div>
 
@@ -165,7 +195,11 @@ export default function NotificationsPanel({
         <div className="flex-1 overflow-y-auto p-2">
           {list.length === 0 ? (
             <div className="text-center text-muted py-10">
-              <div className="text-3xl mb-2">🔕</div>
+              <div className="text-3xl mb-2"><img
+                src="/sidebar/no_notifications.png"
+                alt="No notifications"
+                className="w-10 h-10 mx-auto"
+              /></div>
               <p className="text-sm">No notifications</p>
             </div>
           ) : (
