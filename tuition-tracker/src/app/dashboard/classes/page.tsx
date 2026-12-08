@@ -18,6 +18,7 @@ import ClassFormModal, { DAY_OPTIONS } from '@/components/ClassFormModal';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import { useToast } from '@/context/ToastContext';
 
+// Used for the day, time, venue, fee and count lines on each card.
 function IconText({
   src,
   size = 14,
@@ -29,6 +30,7 @@ function IconText({
 }) {
   return (
     <span className="inline-flex items-center gap-1">
+      {/* Fixed-width box so icons of different sizes line up */}
       <span className="flex w-4 shrink-0 justify-center opacity-60">
         <Image src={src} alt="" width={size} height={size} />
       </span>
@@ -37,6 +39,7 @@ function IconText({
   );
 }
 
+// The three choices in the status dropdown
 type StatusFilter = 'active' | 'archived' | 'all';
 
 export default function ClassesPage() {
@@ -49,15 +52,17 @@ export default function ClassesPage() {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('active');
   const [searchExpanded, setSearchExpanded] = useState(false);
   const searchBarRef = useRef<HTMLDivElement | null>(null);
-
   const [modalOpen, setModalOpen] = useState(false);
   const [editingClass, setEditingClass] = useState<ClassDoc | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
 
+  // Start live listeners when the page opens.
+  // Whenever Firestore changes, the state updates and the page refreshes by itself.
   useEffect(() => {
     const u1 = subscribeClasses(setClasses);
     const u2 = subscribeStudents(setStudents);
     const u3 = subscribeAllSchedules(setSchedules);
+    // Cleanup: stop the listeners when the user leaves the page
     return () => {
       u1();
       u2();
@@ -65,7 +70,9 @@ export default function ClassesPage() {
     };
   }, []);
 
+  // On mobile, shrink the search bar again when the user taps outside it
   useEffect(() => {
+    // Nothing to do if the search bar is not expanded
     if (!searchExpanded) return;
     function handlePointerDown(e: PointerEvent) {
       if (searchBarRef.current && !searchBarRef.current.contains(e.target as Node)) {
@@ -73,9 +80,14 @@ export default function ClassesPage() {
       }
     }
     document.addEventListener('pointerdown', handlePointerDown);
+    // Cleanup: remove the listener
     return () => document.removeEventListener('pointerdown', handlePointerDown);
   }, [searchExpanded]);
 
+  // The classes to show after applying all filters.
+  // A class is kept only if its name matches the search text, its day matches
+  // the day filter (if one is chosen), and its archived status matches the status filter.
+  // useMemo means this only re-runs when one of the values below changes.
   const list = useMemo(() => {
     const q = search.toLowerCase();
     return classes.filter(
@@ -87,18 +99,22 @@ export default function ClassesPage() {
     );
   }, [classes, search, dayFilter, statusFilter]);
 
+  // Open the form empty, to create a new class
   function openNew() {
     setEditingClass(null);
     setModalOpen(true);
   }
 
+  // Open the form filled with an existing class, to edit it
   function openEdit(c: ClassDoc) {
     setEditingClass(c);
     setModalOpen(true);
   }
 
+  // Delete the class the user confirmed
   async function handleDelete() {
     if (!confirmId) return;
+    // Find the students enrolled in this class so they can be unenrolled
     const affected = students.filter((s) => s.classIds?.includes(confirmId));
     try {
       await deleteClass(confirmId, affected);
@@ -106,10 +122,12 @@ export default function ClassesPage() {
     } catch {
       toast('Could not delete class', 'red');
     } finally {
+      // Close the confirm popup whether it worked or not
       setConfirmId(null);
     }
   }
 
+   // Archive an active class, or restore an archived one (it flips the current state)
    async function handleArchive(c: ClassDoc) {
     const archiving = !c.archived;
     try {
@@ -120,10 +138,12 @@ export default function ClassesPage() {
     }
   }
 
+  // Current date, used to count this month's sessions on each card
   const now = new Date();
 
   return (
     <div className="light-surface">
+      {/* Page header: title and "New class" button */}
       <div className="mb-5 flex items-start justify-between">
         <div>
           <h1 className="text-xl font-bold text-foreground">Classes</h1>
@@ -140,6 +160,7 @@ export default function ClassesPage() {
         ref={searchBarRef}
         className="mb-3.5 flex flex-nowrap items-center gap-2"
       >
+        {/* Search box (grows to full width on mobile when focused) */}
         <div
           className={`flex min-w-0 items-center rounded-lg border border-border bg-card2 px-2.5 transition-all ${
             searchExpanded ? 'w-full flex-1' : 'flex-1 sm:w-auto sm:flex-initial'
@@ -152,6 +173,7 @@ export default function ClassesPage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             onFocus={() => {
+              // Only expand the search box on small (mobile) screens
               if (
                 typeof window !== 'undefined' &&
                 window.matchMedia('(max-width: 639px)').matches
@@ -161,6 +183,7 @@ export default function ClassesPage() {
             }}
           />
         </div>
+        {/* Day dropdown (hidden on mobile while the search box is expanded) */}
         <select
           className={`max-w-[38%] shrink-0 rounded-lg border border-border bg-card2 px-2.5 py-1.5 text-sm text-foreground sm:max-w-none ${
             searchExpanded ? 'hidden sm:block' : ''
@@ -173,6 +196,7 @@ export default function ClassesPage() {
             <option key={d}>{d}</option>
           ))}
         </select>
+        {/* Status dropdown: Active / Archived / All (also hidden while search is expanded) */}
         <select
           className={`max-w-[32%] shrink-0 rounded-lg border border-border bg-card2 px-2.5 py-1.5 text-sm text-foreground sm:max-w-none ${
             searchExpanded ? 'hidden sm:block' : ''
@@ -186,6 +210,7 @@ export default function ClassesPage() {
         </select>
       </div>
 
+      {/* Empty state if no class matches, otherwise the grid of class cards */}
       {list.length === 0 ? (
         <div className="py-11 text-center text-muted">
           <Image
@@ -199,12 +224,15 @@ export default function ClassesPage() {
           <p>No classes. Create one!</p>
         </div>
       ) : (
+        // Responsive grid: as many columns as fit, each at least 270px wide
         <div
           className="grid gap-3"
           style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(270px, 1fr))' }}
         >
           {list.map((c) => {
+            // How many students are enrolled in this class
             const studCount = students.filter((s) => s.classIds?.includes(c.id)).length;
+            // The dates this class is scheduled on in the current month
             const scheduledThisMonth = getClassDefaultDates(
               c.day,
               now.getFullYear(),
@@ -212,16 +240,19 @@ export default function ClassesPage() {
             );
             return (
               <div key={c.id} className="card group relative">
+                {/* Invisible link covering the whole card: clicking the card opens the class detail page */}
                 <Link
                   href={`/dashboard/classes/${c.id}`}
                   className="absolute inset-0"
                   aria-label={c.name}
                 />
+                {/* Class icon (pointer-events-none lets clicks pass through to the link above) */}
                 <div className="pointer-events-none relative mb-2.5 flex justify-between">
                   <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-accent/15">
                     <Image src="/general/classroom.png" alt="" width={26} height={26} />
                   </div>
                 </div>
+                {/* Class name, with an "Archived" badge if archived */}
                 <div className="pointer-events-none relative mb-1 flex items-center gap-2 text-[14px] font-bold text-foreground">
                   {c.name}
                   {c.archived && (
@@ -230,6 +261,7 @@ export default function ClassesPage() {
                     </span>
                   )}
                 </div>
+                {/* Class details: day, time, venue and monthly fee */}
                 <div className="pointer-events-none relative flex flex-col gap-1 text-xs text-muted">
                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                      <IconText src="/general/calendar.png">{c.day}</IconText>
@@ -247,6 +279,7 @@ export default function ClassesPage() {
                   </div>
                 </div>
                 <hr className="my-3.5 border-border" />
+                {/* Footer numbers: students enrolled out of the maximum, and sessions this month */}
                 <div className="relative flex justify-between text-xs text-muted">
                   <IconText src="/general/student-count.png" size={16}>
                     {studCount}/{c.max}
@@ -255,7 +288,9 @@ export default function ClassesPage() {
                     {scheduledThisMonth.length} sessions this month
                   </IconText>
                 </div>
+                {/* Action buttons. e.preventDefault() stops the click from also opening the card link */}
                 <div className="relative mt-3 flex items-center gap-1.5">
+                  {/* Edit: opens the form with this class's data */}
                   <button
                     type="button"
                     className="btn btn-outline btn-sm px-2 py-1 text-xs"
@@ -266,6 +301,7 @@ export default function ClassesPage() {
                   >
                     Edit
                   </button>
+                  {/* Delete: asks for confirmation first */}
                   <button
                     type="button"
                     className="btn btn-danger px-2 py-1 text-xs"
@@ -276,6 +312,7 @@ export default function ClassesPage() {
                   >
                     Delete
                   </button>
+                  {/* Archive / unarchive icon button (pushed to the right) */}
                   <button
                     type="button"
                     className="ml-auto rounded-md p-1 hover:bg-card2"
@@ -300,12 +337,14 @@ export default function ClassesPage() {
         </div>
       )}
 
+      {/* Add / edit form popup (editingClass is null when creating a new class) */}
       <ClassFormModal
         open={modalOpen}
         onClose={() => setModalOpen(false)}
         classDoc={editingClass}
       />
 
+      {/* Delete confirmation popup */}
       <ConfirmDialog
         open={!!confirmId}
         title="Delete class?"

@@ -1,12 +1,19 @@
 'use client';
 
+// React tools: state and side effects (useEffect)
 import { useEffect, useState } from 'react';
+// Type for input change events (type checking only)
 import type { ChangeEvent } from 'react';
+// The popup window this form sits inside
 import Modal from '@/components/Modal';
+// Firestore functions: create a student, update a student
 import { addStudent, updateStudent } from '@/lib/studentsApi';
+// Student types (type checking only)
 import type { NewStudent, Student } from '@/types/student';
+// Class type (type checking only)
 import type { ClassDoc } from '@/lib/classesApi';
 
+// The values typed into the form (all text, except classIds which is a list of class ids)
 type FormState = {
   first: string;
   last: string;
@@ -22,12 +29,19 @@ type FormState = {
   billingStatus: string;
 };
 
+// Props: the things the parent page passes in to this popup
 type StudentFormModalProps = {
+  // Is the popup visible?
   open: boolean;
+  // Function to call to close the popup
   onClose: () => void;
+  // Student to edit (null = add a new student)
   student: Student | null;
+  // All students, used to catch duplicate emails
   allStudents?: Student[];
+  // All classes, used for the class dropdown
   classes?: ClassDoc[];
+  // Class to pre-select for a new student (used from the class detail page)
   defaultClassId?: string;
 };
 
@@ -38,6 +52,7 @@ function todayLocal(): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
+// A blank form (enrolled date starts as today, fees start as Normal)
 function emptyForm(): FormState {
   return {
     first: '',
@@ -55,27 +70,36 @@ function emptyForm(): FormState {
   };
 }
 
+// Shared styling for the text boxes and labels, so every field looks the same
 const inputClass = 'w-full rounded-lg border border-gray-300 px-3 py-2 text-sm';
 const labelClass = 'mb-1 block text-sm font-medium';
 
+// The add / edit student form popup
 export default function StudentFormModal({
   open,
   onClose,
   student,
+  // Defaults are empty lists, so the form still works if these aren't passed in
   allStudents = [],
   classes = [],
   defaultClassId,
 }: StudentFormModalProps) {
+  // The current values in the form
   const [form, setForm] = useState<FormState>(emptyForm());
+  // True while saving to Firestore
   const [saving, setSaving] = useState(false);
+  // Error message shown at the bottom of the form (empty text = no error)
   const [error, setError] = useState('');
 
   // Every time the popup opens, start with a clean form.
   useEffect(() => {
+    // Do nothing while the popup is closed
     if (!open) return;
     setError('');
 
+    // Editing: fill the form with the student's data (the name is split into first and last)
     if (student) {
+      // First word = first name, everything else = last name
       const [first, ...rest] = student.name.split(' ');
       setForm({
         first: first || '',
@@ -92,17 +116,21 @@ export default function StudentFormModal({
         billingStatus: student.billingStatus || 'none',
       });
     } else {
+      // Adding: start with a blank form (with the default class selected, if one was given)
       setForm({ ...emptyForm(), classIds: defaultClassId ? [defaultClassId] : [] });
     }
     }, [open, student, defaultClassId]);
 
+  // Runs when any text box or dropdown changes: updates the matching form field
   function handleChange(
     e: ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>
   ) {
+    // name = which field changed, value = what was typed or chosen
     const { name, value } = e.target;
     setForm((prev) => ({ ...prev, [name]: value }));
   }
 
+  // Add a class to the student's list (ignores an empty choice or a class already added)
   function addClassId(id: string) {
     if (!id) return;
     setForm((prev) =>
@@ -110,13 +138,16 @@ export default function StudentFormModal({
     );
   }
 
+  // Remove a class from the student's list
   function removeClassId(id: string) {
     setForm((prev) => ({ ...prev, classIds: prev.classIds.filter((c) => c !== id) }));
   }
 
+  // Check the form, then save the student (update if editing, add if new)
   async function handleSave() {
     setError('');
 
+    // Both names are required
     if (!form.first.trim() || !form.last.trim()) {
       setError('Please enter the first and last name.');
       return;
@@ -128,6 +159,7 @@ export default function StudentFormModal({
       return;
     }
 
+    // Email in lower case, so capital letters don't matter
     const emailLower = form.email.trim().toLowerCase();
 
     // Basic format check — must contain @ and at least one dot after it
@@ -140,11 +172,13 @@ export default function StudentFormModal({
     const clash = allStudents.find(
       (s) => s.email.trim().toLowerCase() === emailLower && s.id !== student?.id
     );
+    // Another student already uses this email: show an error and stop
     if (clash) {
       setError(`That email is already used by ${clash.name}.`);
       return;
     }
 
+    // The cleaned-up student data to save (extra spaces removed, first and last name joined)
     const data: NewStudent = {
       classIds: form.classIds,
       name: `${form.first.trim()} ${form.last.trim()}`,
@@ -156,18 +190,23 @@ export default function StudentFormModal({
       grade: form.grade.trim(),
       enrollDate: form.enrollDate,
       notes: form.notes.trim(),
+      // Only "free" or "none" are allowed
       billingStatus: form.billingStatus === 'free' ? 'free' : 'none',
     };
 
+    // Show the saving state while talking to Firestore
     setSaving(true);
     try {
+      // Editing: update the existing student; otherwise add a new one
       if (student) {
         await updateStudent(student.id, data);
       } else {
         await addStudent(data);
       }
+      // Saved: close the popup
       onClose();
     } catch (err) {
+      // Log the real error for debugging, and show a friendly message to the user
       console.error(err);
       setError('Something went wrong saving the student. Check the browser console.');
     } finally {
@@ -175,11 +214,15 @@ export default function StudentFormModal({
     }
   }
 
+  // Classes that are not archived (only these can be chosen)
   const activeClasses = classes.filter((c) => !c.archived);
+  // Active classes the student is not in yet (the dropdown options)
   const availableClasses = activeClasses.filter((c) => !form.classIds.includes(c.id));
 
+  // Everything below is what appears on the screen (the title changes between Edit and Enroll)
   return (
     <Modal open={open} onClose={onClose} title={student ? 'Edit student' : 'Enroll student'}>
+      {/* First name and last name */}
       <div className="grid grid-cols-2 gap-3">
         <div className="form-group">
           <label className={labelClass}>First name</label>
@@ -203,6 +246,7 @@ export default function StudentFormModal({
         </div>
       </div>
 
+      {/* Email and NIC (both required: the student logs in with them) */}
       <div className="mt-3 grid grid-cols-2 gap-3">
         <div className="form-group">
           <label className={labelClass}>Email *</label>
@@ -227,6 +271,7 @@ export default function StudentFormModal({
         </div>
       </div>
 
+      {/* Phone and parent phone */}
       <div className="mt-3 grid grid-cols-2 gap-3">
         <div className="form-group">
           <label className={labelClass}>Phone</label>
@@ -248,6 +293,7 @@ export default function StudentFormModal({
         </div>
       </div>
 
+      {/* School and grade */}
       <div className="mt-3 grid grid-cols-2 gap-3">
         <div className="form-group">
           <label className={labelClass}>School</label>
@@ -269,8 +315,10 @@ export default function StudentFormModal({
         </div>
       </div>
 
+      {/* Classes: a dropdown to add classes, and a badge for each chosen class */}
       <div className="mt-3 form-group">
         <label className={labelClass}>Classes</label>
+                {/* Three cases: no active classes, a dropdown of classes still available, or a message that every class is already chosen */}
                 {activeClasses.length === 0 ? (
           <p className="text-xs text-gray-500">
             No active classes.
@@ -294,10 +342,13 @@ export default function StudentFormModal({
           </p>
         )}
 
+        {/* Badges for the chosen classes, each with a × button to remove it */}
         {form.classIds.length > 0 && (
           <div className="mt-2 flex flex-wrap gap-1.5">
             {form.classIds.map((id) => {
+              // Find the class for this id
               const c = classes.find((x) => x.id === id);
+              // Skip classes that no longer exist
               if (!c) return null;
               return (
                 <span
@@ -321,6 +372,7 @@ export default function StudentFormModal({
         )}
       </div>
 
+      {/* Fees: normal (fees apply) or free (no fees tracked) */}
       <div className="mt-3 form-group">
         <label className={labelClass}>Fees</label>
         <select
@@ -334,6 +386,7 @@ export default function StudentFormModal({
         </select>
       </div>
 
+      {/* Enrolled date */}
       <div className="mt-3 form-group">
         <label className={labelClass}>Enrolled date</label>
         <input
@@ -345,6 +398,7 @@ export default function StudentFormModal({
         />
       </div>
 
+      {/* Notes */}
       <div className="mt-3 form-group">
         <label className={labelClass}>Notes</label>
         <textarea
@@ -356,8 +410,10 @@ export default function StudentFormModal({
         />
       </div>
 
+      {/* Error message (only shows when there is one) */}
       {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
 
+      {/* Cancel and Save buttons (Save is disabled while saving) */}
       <div className="mt-5 flex justify-end gap-2">
         <button
           className="rounded-lg border border-gray-300 px-4 py-2 text-sm"

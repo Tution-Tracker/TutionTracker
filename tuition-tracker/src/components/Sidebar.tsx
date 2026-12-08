@@ -1,14 +1,14 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/context/Authentication';
 import { useAdminProfile } from '@/lib/useAdminProfile';
 
-// Notification functionality temporarily disabled
-// import { subscribeNotifications } from '@/lib/notificationsApi';
-// import NotificationsPanel from '@/components/NotificationsPanel';
+import { subscribeNotifications } from '@/lib/notificationsApi';
+import NotificationsPanel from '@/components/NotificationsPanel';
+import ConfirmDialog from '@/components/ConfirmDialog';
 
 const NAV_SECTIONS = [
   {
@@ -59,6 +59,11 @@ const NAV_SECTIONS = [
         icon: '/sidebar/fees.png',
         name: 'Fees',
       },
+      {
+        href: '/dashboard/reports',
+        icon: '/sidebar/report.png',
+        name: 'Reports',
+      },
     ],
   },
 ];
@@ -77,19 +82,19 @@ export default function Sidebar({
   const { profile } = useAdminProfile();
   const router = useRouter();
   const previousPathname = useRef(pathname);
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
+  const [logoutBusy, setLogoutBusy] = useState(false);
 
-  /*
-   * Notification functionality temporarily disabled.
-   *
-   * const [notifications, setNotifications] = useState([]);
-   * const [notifOpen, setNotifOpen] = useState(false);
-   *
-   * useEffect(() => subscribeNotifications(setNotifications), []);
-   *
-   * const unreadCount = notifications.filter(
-   *   (n) => !n.read
-   * ).length;
-   */
+
+    const [notifications, setNotifications] = useState([]);
+    const [notifOpen, setNotifOpen] = useState(false);
+   
+    useEffect(() => subscribeNotifications(setNotifications), []);
+   
+    const unreadCount = notifications.filter(
+      (n) => !n.read
+    ).length;
+   
 
   // Get the first letter of the admin's name
   const adminInitial =
@@ -107,13 +112,20 @@ export default function Sidebar({
   }, [pathname, onClose]);
 
   async function handleLogout() {
-    await logout();
-    router.replace('/login');
+    setLogoutBusy(true);
+    try {
+      await logout();
+      setLogoutConfirmOpen(false);
+      router.replace('/login');
+    } finally {
+      setLogoutBusy(false);
+    }
   }
 
   return (
-    <div
-      className={`
+    <>
+      <div
+        className={`
         w-[230px] h-[100dvh] overflow-y-auto
         bg-nav border-r border-navBorder flex flex-col
         fixed left-0 top-0 z-50
@@ -121,7 +133,7 @@ export default function Sidebar({
         ${open ? 'translate-x-0' : '-translate-x-full'}
         md:sticky md:top-0 md:translate-x-0 md:shrink-0
       `}
-    >
+      >
       {/* Header */}
       <div className="px-4 py-4 border-b border-navBorder flex items-center justify-between font-bold text-foreground text-[15px]">
         <div className="flex items-center gap-2">
@@ -197,8 +209,7 @@ export default function Sidebar({
           Other
         </div>
 
-        {/*
-          Notification UI temporarily disabled.
+        {
 
           <button
             onClick={() => setNotifOpen(true)}
@@ -220,7 +231,7 @@ export default function Sidebar({
               </span>
             )}
           </button>
-        */}
+        }
       </nav>
 
       {/* User footer */}
@@ -258,7 +269,7 @@ export default function Sidebar({
 
         {/* Logout */}
         <button
-          onClick={handleLogout}
+          onClick={() => setLogoutConfirmOpen(true)}
           title="Logout"
           aria-label="Logout"
           className="ml-auto text-muted hover:text-red text-lg"
@@ -267,15 +278,25 @@ export default function Sidebar({
         </button>
       </div>
 
-      {/*
-        Notification panel temporarily disabled.
-
+      {
         <NotificationsPanel
           open={notifOpen}
           onClose={() => setNotifOpen(false)}
           notifications={notifications}
         />
-      */}
-    </div>
+      }
+      </div>
+
+      <ConfirmDialog
+        open={logoutConfirmOpen}
+        title="Sign out?"
+        message="Are you sure you want to sign out of your account?"
+        confirmLabel="Yes, sign out"
+        busy={logoutBusy}
+        busyLabel="Signing out…"
+        onCancel={() => setLogoutConfirmOpen(false)}
+        onConfirm={handleLogout}
+      />
+    </>
   );
 }

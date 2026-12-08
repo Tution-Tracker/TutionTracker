@@ -10,7 +10,45 @@ import Modal from '@/components/Modal';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import { useToast } from '@/context/ToastContext';
 
-const initials = (n) =>
+interface ExamType {
+  id: string;
+  label: string;
+  color: string;
+}
+
+interface Exam {
+  id: string;
+  name: string;
+  classId: string;
+  type: string;
+  date: string;
+  maxMarks: number;
+  marks?: Record<string, number>;
+}
+
+interface ClassItem {
+  id: string;
+  name: string;
+}
+
+interface Student {
+  id: string;
+  name: string;
+  classIds?: string[];
+}
+
+interface EditFormState {
+  name: string;
+  classId: string;
+  type: string;
+  date: string;
+  maxMarks: string | number;
+}
+
+type MarksLocalState = Record<string, number | string>;
+type PercentageResult = number | 'invalid' | null;
+
+const initials = (n?: string | null): string =>
   (n || '')
     .split(' ')
     .slice(0, 2)
@@ -19,18 +57,18 @@ const initials = (n) =>
     .toUpperCase() || '?';
 
 export default function ExamDetailPage() {
-  const { id } = useParams();
+  const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const { toast } = useToast();
 
-  const [exams, setExams] = useState([]);
-  const [classes, setClasses] = useState([]);
-  const [students, setStudents] = useState([]);
-  const [marksLocal, setMarksLocal] = useState({});
-  const [editOpen, setEditOpen] = useState(false);
-  const [editForm, setEditForm] = useState(null);
-  const [deleteConfirm, setDeleteConfirm] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const [exams, setExams] = useState<Exam[]>([]);
+  const [classes, setClasses] = useState<ClassItem[]>([]);
+  const [students, setStudents] = useState<Student[]>([]);
+  const [marksLocal, setMarksLocal] = useState<MarksLocalState>({});
+  const [editOpen, setEditOpen] = useState<boolean>(false);
+  const [editForm, setEditForm] = useState<EditFormState | null>(null);
+  const [deleteConfirm, setDeleteConfirm] = useState<boolean>(false);
+  const [saving, setSaving] = useState<boolean>(false);
 
   useEffect(() => {
     const u1 = subscribeExams(setExams);
@@ -49,14 +87,21 @@ export default function ExamDetailPage() {
     if (exam) setMarksLocal(exam.marks || {});
   }, [exam]);
 
-  const studs = useMemo(() => students.filter((s) => s.classIds?.includes(exam?.classId)), [students, exam]);
-  const typeInfo = exam ? EXAM_TYPES.find((t) => t.id === exam.type) || EXAM_TYPES[0] : null;
+  const studs = useMemo(
+    () => students.filter((s) => (exam ? s.classIds?.includes(exam.classId) : false)),
+    [students, exam]
+  );
 
-  function handleMarkChange(sid, value) {
+  const typeInfo: ExamType | null = exam
+    ? (EXAM_TYPES as ExamType[]).find((t) => t.id === exam.type) || (EXAM_TYPES[0] as ExamType)
+    : null;
+
+  function handleMarkChange(sid: string, value: string): void {
     setMarksLocal((prev) => ({ ...prev, [sid]: value }));
   }
 
-  function pctFor(sid) {
+  function pctFor(sid: string): PercentageResult {
+    if (!exam) return null;
     const v = marksLocal[sid];
     if (v === undefined || v === null || v === '') return null;
     const num = Number(v);
@@ -64,9 +109,10 @@ export default function ExamDetailPage() {
     return Math.round((num / exam.maxMarks) * 100);
   }
 
-  async function handleSaveMarks() {
+  async function handleSaveMarks(): Promise<void> {
+    if (!exam) return;
     let invalid = false;
-    const cleaned = {};
+    const cleaned: Record<string, number> = {};
     studs.forEach((s) => {
       const v = marksLocal[s.id];
       if (v === undefined || v === null || v === '') return;
@@ -85,14 +131,15 @@ export default function ExamDetailPage() {
     try {
       await saveExamMarks(id, cleaned);
       toast('Marks saved!');
-    } catch (e) {
+    } catch {
       toast('Could not save marks', 'red');
     } finally {
       setSaving(false);
     }
   }
 
-  function openEdit() {
+  function openEdit(): void {
+    if (!exam) return;
     setEditForm({
       name: exam.name,
       classId: exam.classId,
@@ -103,27 +150,31 @@ export default function ExamDetailPage() {
     setEditOpen(true);
   }
 
-  async function saveEdit() {
+  async function saveEdit(): Promise<void> {
+    if (!editForm) return;
     try {
-      await updateExam(id, { ...editForm, maxMarks: parseInt(editForm.maxMarks, 10) || 0 });
+      await updateExam(id, {
+        ...editForm,
+        maxMarks: parseInt(String(editForm.maxMarks), 10) || 0,
+      });
       toast('Exam updated!');
       setEditOpen(false);
-    } catch (e) {
+    } catch {
       toast('Could not update exam', 'red');
     }
   }
 
-  async function handleDelete() {
+  async function handleDelete(): Promise<void> {
     try {
       await deleteExam(id);
       toast('Exam deleted', 'amber');
       router.replace('/dashboard/exams');
-    } catch (e) {
+    } catch {
       toast('Could not delete exam', 'red');
     }
   }
 
-  if (!exam) {
+  if (!exam || !typeInfo) {
     return <div className="card text-muted text-sm">Loading, or this exam doesn&apos;t exist.</div>;
   }
 
@@ -246,7 +297,7 @@ export default function ExamDetailPage() {
             <div className="form-group">
               <label>Exam type</label>
               <select value={editForm.type} onChange={(e) => setEditForm({ ...editForm, type: e.target.value })}>
-                {EXAM_TYPES.map((t) => (
+                {(EXAM_TYPES as ExamType[]).map((t) => (
                   <option key={t.id} value={t.id}>
                     {t.label}
                   </option>
@@ -283,3 +334,5 @@ export default function ExamDetailPage() {
     </div>
   );
 }
+
+print("Saved page.tsx successfully.")
